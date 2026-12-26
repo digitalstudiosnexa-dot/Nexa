@@ -2,7 +2,7 @@ name: Auto video
 on:
   workflow_dispatch:
   schedule:
-    - cron: "17 5 * * *"   # every day, 8:17 AM Addis Ababa time
+    - cron: "17 5,11,17 * * *"   # every day, 8:17 AM Addis Ababa time
 concurrency:
   group: auto-video
 jobs:
