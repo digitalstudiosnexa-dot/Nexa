@@ -68,7 +68,8 @@ class StoryTests(unittest.TestCase):
             freeplay.check(story("chair"), self.items, [("Old", "chair", "push")])
 
     def test_move_must_fit_the_size(self):
-        bad = story("kite")                                   # 2.8 m is too big to sit on
+        bad = story("kite")
+        bad["beats"][0]["move"] = "carry"                     # 2.8 m is too big to carry
         with self.assertRaisesRegex(ValueError, "size"):
             freeplay.check(bad, self.items, [])
 

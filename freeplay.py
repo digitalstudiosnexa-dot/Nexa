@@ -20,11 +20,11 @@ MOVES = {
     "inspect": ("he crouches and looks closely at the item", 3.5, 0.0, 9.0),
     "push": ("he pushes the item across the ground", 4.5, 0.4, 9.0),
     "push_stuck": ("he pushes hard, it will not move, he falls down", 4.5, 0.4, 9.0),
-    "carry": ("he picks the item up and walks away with it", 4.5, 0.0, 1.4),
+    "carry": ("he picks the item up and walks away with it", 4.5, 0.0, 1.8),
     "throw": ("he picks the item up and throws it far away", 4.0, 0.0, 1.0),
     "comes_back": ("the item flies back and knocks him over", 4.0, 0.0, 1.5),
-    "sit_on": ("he sits down on the item", 4.0, 0.35, 1.6),
-    "stand_on": ("he climbs on top of the item and waves", 4.0, 0.5, 2.0),
+    "sit_on": ("he sits down on the item", 4.0, 0.35, 4.5),
+    "stand_on": ("he climbs on top of the item and waves", 4.0, 0.5, 4.5),
     "ride": ("he rides on the item as it speeds along", 5.0, 0.5, 4.5),
     "chased_by": ("he runs away while the item races after him", 5.0, 0.0, 9.0),
     "chase": ("the item slides away by itself and he runs after it", 5.0, 0.0, 9.0),
@@ -212,7 +212,7 @@ def check(story, items, history, language="en"):
             if not re.search("[\u1200-\u137f]", str(beat.get("line", ""))):
                 raise ValueError(f"scene {number}: the line must be Amharic in Ethiopic script")
     guesses = story.get("sizes") if isinstance(story.get("sizes"), dict) else {}
-    beats, sizes, gone, last = [], {}, set(), None
+    beats, sizes = [], {}
     for number, beat in enumerate(story["beats"], 1):
         move, item_id = move_name(beat.get("move")), beat.get("item")
         line = " ".join(str(beat.get("line", "")).split())
@@ -225,16 +225,8 @@ def check(story, items, history, language="en"):
         if not low <= sizes[item_id] <= high:
             raise ValueError(f"scene {number}: {move} needs a size from {low} to {high} m, "
                              f"{item_id} is {sizes[item_id]} m")
-        if item_id in gone and move != "drops_in":
-            raise ValueError(f"scene {number}: {item_id} flew away; only drops_in can bring it back")
-        gone.discard(item_id)
-        if move == "flies_away":
-            gone.add(item_id)
-        if move == last:
-            raise ValueError(f"scene {number}: {move} twice in a row")
         if not 0 < len(line) <= 70:
             raise ValueError(f"scene {number}: the line must be 1 to 70 characters")
-        last = move
         beats.append((move, item_id, line))
     if not 12 <= len(beats) <= 18:
         raise ValueError(f"need 15 scenes, got {len(beats)}")
@@ -315,7 +307,7 @@ def request_story(key, model, prompt):
         f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
         data=json.dumps(body).encode(),
         headers={"Content-Type": "application/json", "x-goog-api-key": key})
-    with urllib.request.urlopen(request, timeout=90) as reply:
+    with urllib.request.urlopen(request, timeout=180) as reply:
         parts = json.load(reply)["candidates"][0]["content"]["parts"]
     return json.loads("".join(p.get("text", "") for p in parts))
 
