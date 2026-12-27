@@ -1,13 +1,16 @@
+import datetime
 import json
 import math
 import re
 import shutil
+import struct
 import tempfile
 import unittest
 from pathlib import Path
 
 import choreo
 import freeplay
+import trend
 
 ROOT = Path(__file__).resolve().parent.parent
 POSE_SOURCE = (ROOT / "actor.py").read_text() + (ROOT / "free_scene.py").read_text()
@@ -30,13 +33,16 @@ class ModelTests(unittest.TestCase):
         self.temp.cleanup()
 
     def test_new_upload_is_used_without_editing_anything(self):
-        shutil.copy(self.root / "assets/chair.glb", self.root / "assets/big_red_dog (1).glb")
+        header = json.dumps({"asset": {"extras": {"title": "Dog", "author": "Sam", "license": "CC-BY-4.0",
+                                                "source": "https://example.com/dog"}}}).encode()
+        (self.root / "assets/big_red_dog (1).glb").write_bytes(
+            b"glTF" + struct.pack("<IIII", 2, 20 + len(header), len(header), 0x4E4F534A) + header)
         items = freeplay.load_items(self.root)
         self.assertEqual(items["big_red_dog"]["file"], "big_red_dog (1).glb")
         self.assertFalse(items["big_red_dog"]["size_known"])
         lines, unknown = freeplay.credit_lines(["big_red_dog", "chair"], items, self.root)
         self.assertEqual(len(lines), 1)                      # chair is already in credits.txt
-        self.assertIn("vUv", lines[0])
+        self.assertIn("Sam", lines[0])
         self.assertEqual(unknown, [])
 
     def test_world_models_are_not_story_items(self):
@@ -83,11 +89,29 @@ class StoryTests(unittest.TestCase):
             self.assertEqual(freeplay.read_history(path),
                              [("The stuck kite", None, None), ("New one", "chair", "push")])
 
-    def test_each_day_takes_the_next_scout_idea(self):
+    def test_video_takes_the_idea_dated_for_today(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "theme.txt"
-            path.write_text("first\n---\nsecond\n")
-            self.assertEqual([freeplay.todays_idea(path, d) for d in (0, 1, 2)], ["first", "second", "first"])
+            path.write_text("date: 2026-12-28\nfirst\n---\ndate: 2026-12-29\nsecond\n")
+            self.assertIn("second", freeplay.todays_idea(path, datetime.date(2026, 12, 29)))
+            self.assertIn("invent", freeplay.todays_idea(path, datetime.date(2027, 1, 5)))
+
+    def test_request_has_deadline_and_existing_stand_in(self):
+        idea = {"title": "t", "niche": "n", "why": "w", "lines": ["a"],
+                "models": [{"name": "Holiday Star", "use_instead": "kite"}]}
+        text = trend.message(idea, datetime.date(2026, 12, 28), ["chair", "kite"])
+        self.assertIn("UPLOAD BY Mon 28 Dec, 10:00 AM Addis", text)
+        self.assertIn("holiday_star.glb", text)
+        self.assertIn("your kite is used", text)
+
+    def test_scenery_models_can_star(self):
+        for name in ("ladder", "fence", "car"):
+            self.assertTrue(self.items[name]["file"])
+
+    def test_code_drawn_item_cannot_lead_while_real_models_exist(self):
+        with self.assertRaisesRegex(ValueError, "drawn by code"):
+            freeplay.check(story("leaf_blower"), {**self.items, "leaf_blower": {
+                **self.items["leaf_blower"], "size": 1.0}}, [])
 
 
 class MoveTests(unittest.TestCase):

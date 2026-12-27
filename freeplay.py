@@ -3,6 +3,7 @@
 Dropping a .glb into assets/ is enough: name, credit and size are worked out here.
 Pure Python (no Blender, no TTS) so it can be tested anywhere.
 """
+import datetime
 import fnmatch
 import json
 import os
@@ -24,7 +25,7 @@ MOVES = {
     "comes_back": ("the item flies back and knocks him over", 4.0, 0.0, 1.5),
     "sit_on": ("he sits down on the item", 4.0, 0.35, 1.6),
     "stand_on": ("he climbs on top of the item and waves", 4.0, 0.5, 2.0),
-    "ride": ("he rides on the item as it speeds along", 5.0, 0.5, 2.8),
+    "ride": ("he rides on the item as it speeds along", 5.0, 0.5, 4.5),
     "chased_by": ("he runs away while the item races after him", 5.0, 0.0, 9.0),
     "chase": ("the item slides away by itself and he runs after it", 5.0, 0.0, 9.0),
     "falls_on": ("the item drops on him and knocks him flat", 4.0, 0.0, 2.5),
@@ -44,6 +45,10 @@ MOODS = {"day": "bright daytime", "golden": "warm evening sun", "dusk": "blue du
 # files that build the world; they are never story items
 WORLD = ("free_-_skybox*", "tree_animate*", "generic_passenger_car_pack*", "man_in_white*", "farm_house*",
          "wooden_fence*", "ladder_metallic_tool*", "dewalt_*", "nathan_*")
+# models already in the repo for the scenery that can also star in a story: id -> (name, files, size)
+BUILT_IN = {"ladder": ("ladder", "ladder_metallic_tool.glb", 1.6),
+            "fence": ("wooden fence panel", "wooden_fence.glb", 2.4),
+            "car": ("car", "generic_passenger_car_pack*.glb", 4.2)}
 MODELS = ["gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemini-flash-latest"]
 CATALOG = "assets/catalog.json"
 HISTORY = "history.txt"
@@ -84,6 +89,11 @@ def load_items(root="."):
                           "fallback": entry.get("fallback", "generic_prop"),
                           "size": float(entry.get("height", 1.0)),
                           "rotation": entry.get("rotation_degrees", [0, 0, 0]), "size_known": True}
+    for item_id, (name, pattern, size) in BUILT_IN.items():
+        found = sorted(n for n in os.listdir(folder) if fnmatch.fnmatch(n, pattern))
+        if found and item_id not in items and found[0] not in used:
+            items[item_id] = {"name": name, "file": found[0], "fallback": "generic_prop", "size": size,
+                              "rotation": [0, 0, 0], "size_known": True}
     for filename in sorted(os.listdir(folder)):
         path = os.path.join(folder, filename)
         if (not filename.lower().endswith(".glb") or filename in used or os.path.getsize(path) == 0
@@ -112,6 +122,8 @@ def credit_lines(item_ids, items, root="."):
         if not filename or any(row.startswith(filename + ":") for row in written.splitlines()):
             continue                          # drawn by code, or already in credits.txt
         info = glb_info(os.path.join(root, "assets", filename))
+        if info.get("source") and info["source"] in written:
+            continue
         if info.get("author") and info.get("license"):
             lines.append(f'"{info.get("title", items[item_id]["name"])}" by {info["author"]}, '
                          f'{info["license"]}: {info.get("source", "")}'.rstrip(": "))
@@ -139,6 +151,7 @@ Stories already made, do something completely different in plot, main item and o
 Rules:
 - 14 to 18 scenes, at least 7 different moves, never the same move twice in a row.
 - Use 1 to 3 items. Feature an item marked NEW if there is one.
+- If an object in today's idea is not in ITEMS, use the stand-in the idea names and write about the stand-in.
 - Respect each move's size limits. After flies_away, that item can only return with drops_in.
 - Each line: simple English, at most 10 words, no emojis, brands or real people.
 - A line must describe only what its move shows. Call items by what they are.
@@ -217,6 +230,8 @@ def check(story, items, history):
         raise ValueError("use at most 3 items")
     used = [b[1] for b in beats]
     main = max(sizes, key=used.count)
+    if not items[main]["file"] and sum(1 for i in items.values() if i["file"]) > 1:
+        raise ValueError(f"{main} is only drawn by code; make a real model the main item")
     if history:
         _, last_main, last_open = history[-1]
         if len(items) > 1 and main == last_main:
@@ -229,14 +244,26 @@ def check(story, items, history):
             "wishlist": wishlist[:3]}
 
 
-def todays_idea(path="theme.txt", day=None):
-    """The scout saves several ideas separated by ---. Each day takes the next one."""
+def addis_today():
+    return (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=3)).date()
+
+
+def read_ideas(path="theme.txt"):
+    """The scout's saved ideas, separated by ---."""
     if not os.path.exists(path):
-        return "(none: invent your own)"
+        return []
     with open(path, encoding="utf-8") as f:
-        ideas = [part.strip() for part in f.read().split("\n---\n") if part.strip()]
-    day = int(time.time() // 86400) if day is None else day
-    return ideas[day % len(ideas)] if ideas else "(none: invent your own)"
+        return [part.strip() for part in f.read().split("\n---\n") if part.strip()]
+
+
+def todays_idea(path="theme.txt", today=None):
+    """The idea the scout dated for today. Old undated files take turns by day."""
+    today = today or addis_today()
+    ideas = read_ideas(path)
+    dated = [i for i in ideas if i.startswith("date: ")]
+    if dated:
+        ideas = [i for i in dated if i.startswith(f"date: {today.isoformat()}")]
+    return ideas[today.toordinal() % len(ideas)] if ideas else "(none: invent your own)"
 
 
 def build_prompt(items, history, idea, problem=""):
@@ -244,7 +271,8 @@ def build_prompt(items, history, idea, problem=""):
     listing = []
     for item_id, item in items.items():
         size = f"{item['size']} m" if item["size_known"] else "size unknown"
-        listing.append(f"- {item_id}: {item['name']}, {size}{'' if item_id in featured else ', NEW'}")
+        drawn = "" if item["file"] else ", drawn by code (only if no real model fits)"
+        listing.append(f"- {item_id}: {item['name']}, {size}{drawn}{'' if item_id in featured else ', NEW'}")
     moves = [f"- {name}: {what}" + (f" (item size {low} to {high} m)" if low > 0 or high < 9 else "")
              for name, (what, _, low, high) in MOVES.items()]
     past = "; ".join(f"{t} (item {m}, opened with {o})" if m else t for t, m, o in history[-30:])

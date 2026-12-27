@@ -128,7 +128,8 @@ def main():
             f"• {w}: https://sketchfab.com/search?type=models&features=downloadable&licenses={CC0_BY}"
             f"&q={urllib.parse.quote(w)}" for w in plan["wishlist"])
         telegram("sendMessage", {"text": "New models would help the next stories:\n" + links +
-                                 "\n\nDownload as GLB and upload to assets/. New files are used automatically."})
+                                 "\n\nDownload as GLB and upload to assets/. A file uploaded before 10:00 AM Addis "
+                                 "can be used in that day's video. New files are used automatically."})
 
 
 if __name__ == "__main__":

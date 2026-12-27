@@ -1,4 +1,5 @@
 """Trend scout: every 2 days, finds what is doing well in short videos and sends ideas to Telegram."""
+import datetime
 import json
 import os
 import re
@@ -8,11 +9,11 @@ import urllib.parse
 import urllib.request
 
 from finish import CC0_BY, telegram
-from freeplay import MOVES, PLACES, load_items
+from freeplay import MOVES, PLACES, addis_today, load_items, read_ideas, slug
 
 MODELS = ["gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemini-flash-latest"]
 IDEAS = "ideas.md"      # everything suggested so far
-THEME = "theme.txt"     # both ideas; the video uses one per day
+THEME = "theme.txt"     # dated ideas; the video takes the one for its day
 TRENDS = "https://trends.google.com/trending/rss?geo=US"
 PROMPT = """You scout ideas for a faceless vertical video channel. Each video is 60-90 s, 3D, with
 one man and a few objects, told as a chain: "You find... So you... But...".
@@ -27,8 +28,9 @@ Do not repeat these earlier ideas: {past}
 Reply with JSON only:
 {{"ideas": [{{"title": "...", "niche": "...", "why": "one sentence on what you saw",
 "lines": ["14 to 16 short story lines, each one possible with a move above"],
-"models": [{{"name": "...", "search": "2 words"}}]}}]}}
-"models" lists only objects NOT already owned, at most 2 per idea."""
+"models": [{{"name": "...", "search": "2 words", "use_instead": "one owned model name"}}]}}]}}
+"models" lists only objects NOT already owned, at most 2 per idea. "use_instead" is the owned
+model that can play that part if the new one does not arrive in time."""
 
 
 def fetch(request):
@@ -75,21 +77,46 @@ def ask(key, prompt, search):
     return None, False
 
 
-def message(idea):
-    text = [f"IDEA: {idea['title']}", f"Niche: {idea['niche']}", f"Why: {idea['why']}", ""]
+def day_name(date):
+    return f"{date:%a} {date.day} {date:%b}"
+
+
+def wanted(idea, owned):
+    """The new models an idea needs, each with a file name and an owned stand-in."""
+    out = []
+    for m in idea["models"][:2]:
+        stand_in = m.get("use_instead")
+        out.append({"name": str(m["name"]), "file": slug(str(m["name"])) + ".glb",
+                    "search": str(m.get("search") or m["name"]),
+                    "use_instead": stand_in if stand_in in owned else owned[0]})
+    return out
+
+
+def message(idea, date, owned):
+    """The request sent to Telegram: what to upload, by when, and what happens otherwise."""
+    text = [f"IDEA for {day_name(date)}: {idea['title']}", f"Niche: {idea['niche']}", f"Why: {idea['why']}", ""]
     text += [f"{n}. {line}" for n, line in enumerate(idea["lines"][:16], 1)]
-    if idea["models"]:
-        text += ["", "Models to upload (GLB, under 25 MB, check it says CC Attribution):"]
-        for m in idea["models"][:8]:
-            query = urllib.parse.quote(str(m.get("search") or m["name"]))
-            text.append(f"• {m['name']}: https://sketchfab.com/search?type=models&features=downloadable"
-                        f"&licenses={CC0_BY}&q={query}")
-    if idea["models"]:
-        text += ["", "Upload them to assets/ and they are used automatically. "
-                     "Until then the video uses models you already have."]
+    models = wanted(idea, owned)
+    if models:
+        text += ["", f"UPLOAD BY {day_name(date)}, 10:00 AM Addis (video starts about 10:17).",
+                 "GitHub > assets/ > Add file. GLB under 25 MB, CC Attribution:"]
+        for m in models:
+            text += [f"• {m['name']}, save as {m['file']}",
+                     f"  https://sketchfab.com/search?type=models&features=downloadable&licenses={CC0_BY}"
+                     f"&q={urllib.parse.quote(m['search'])}",
+                     f"  Not uploaded in time: your {m['use_instead']} is used."]
     else:
-        text += ["", "Status: possible with what you have."]
+        text += ["", "Nothing to upload: it uses models you already have."]
     return "\n".join(text)[:4000]
+
+
+def saved(idea, date, owned):
+    """One section of theme.txt."""
+    lines = [f"date: {date.isoformat()}", f"{idea['title']} (niche: {idea['niche']}). Why: {idea['why']}",
+             f"Suggested lines: {' / '.join(map(str, idea['lines'][:16]))}"]
+    lines += [f"Object: {m['name']} ({m['file']}); if not in ITEMS, use: {m['use_instead']}"
+              for m in wanted(idea, owned)]
+    return "\n".join(lines)
 
 
 def main():
@@ -119,19 +146,20 @@ def main():
     if not ideas:
         sys.exit("No ideas: every Gemini request failed. See the log above.")
 
+    today = addis_today()
+    dates = [today + datetime.timedelta(days=n + 1) for n in range(len(ideas))]
     source = "Based on a live web search." if searched else (
         "Note: live web search did not run, so treat these as guesses, not proven trends.")
     telegram("sendMessage", {"text": f"Trend scout: {len(ideas)} ideas. {source}",
                              "disable_web_page_preview": "true"})
-    for idea in ideas:
-        telegram("sendMessage", {"text": message(idea), "disable_web_page_preview": "true"})
+    keep = [i for i in read_ideas(THEME) if i.startswith(f"date: {today.isoformat()}")]
+    for idea, date in zip(ideas, dates):
+        telegram("sendMessage", {"text": message(idea, date, owned), "disable_web_page_preview": "true"})
     with open(IDEAS, "a", encoding="utf-8") as f:
-        for idea in ideas:
-            f.write(f"## {' '.join(str(idea['title']).split())}\n\n{message(idea)}\n\n")
+        for idea, date in zip(ideas, dates):
+            f.write(f"## {' '.join(str(idea['title']).split())}\n\n{message(idea, date, owned)}\n\n")
     with open(THEME, "w", encoding="utf-8") as f:
-        f.write("\n---\n".join(
-            f"{i['title']} (niche: {i['niche']}). Why: {i['why']}\n"
-            f"Suggested lines: {' / '.join(map(str, i['lines'][:15]))}"[:1500] for i in ideas) + "\n")
+        f.write("\n---\n".join(keep + [saved(i, d, owned) for i, d in zip(ideas, dates)]) + "\n")
 
 
 if __name__ == "__main__":

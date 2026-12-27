@@ -564,7 +564,8 @@ class Show:
         for k in range(3):
             instance(fence, V((-4.75, -0.9 + k * 2.45, 0)), 0.0)
 
-        build_town(house, copies, car_variants())
+        self.cars = car_variants()
+        build_town(house, copies, self.cars)
 
         self.build_cast()
         self.camera = link(bpy.data.objects.new("cam", bpy.data.cameras.new("cam")))

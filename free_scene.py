@@ -43,7 +43,14 @@ class FreeShow(base.Show):
     def build_item(self, item_id, item):
         """A hidden collection with the model at the right size, standing on 0,0,0."""
         before = set(bpy.data.objects)
-        if item["file"]:
+        if item["file"] and item["file"].startswith("generic_passenger_car_pack"):
+            meshes = []                          # the pack is already split into cars; take one
+            for o in self.cars[0].objects:
+                data = o.data.copy()
+                data.transform(Matrix.Rotation(math.pi / 2, 4, "Z") @ o.matrix_world)
+                meshes.append(base.link(bpy.data.objects.new(f"{item_id}_{o.name}", data)))
+            bpy.context.view_layer.update()
+        elif item["file"]:
             meshes = base.flatten(base.import_glb_file(os.path.join(base.ASSETS, item["file"])))
         else:
             base.procedural_item(item_id, item["fallback"], item["size"])
