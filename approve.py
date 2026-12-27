@@ -36,11 +36,30 @@ def scout(key, owned):
         research="First search the web for short-video story niches going viral this week, "
                  "including what Ethiopian and Amharic-speaking viewers watch. "
                  "Use mainly the owned models.", **values), True)
-    if not ideas:
-        ideas, searched = trend.ask(key, trend.PROMPT.format(research="", **values), False)
+    source = "live web search"
+    if not ideas or not searched:
+        words = trending()
+        second, _ = trend.ask(key, trend.PROMPT.format(
+            research=f"Searches trending today (use only if suitable): {words or 'not available'}", **values), False)
+        ideas = second or ideas
+        source = ("today's Google trending searches; full web search was not available" if words
+                  else "no live data, so this is a guess")
     if not ideas:
         sys.exit("The scout got no idea from Gemini. See the messages above.")
-    return ideas[0], searched
+    return ideas[0], source
+
+
+def trending():
+    """Trending searches in Ethiopia and the US, from Google Trends."""
+    words = []
+    for place in ("ET", "US"):
+        try:
+            request = urllib.request.Request(trend.TRENDS.replace("geo=US", "geo=" + place),
+                                             headers={"User-Agent": "Mozilla/5.0"})
+            words += re.findall(r"<title>([^<]+)</title>", trend.fetch(request))[1:13]
+        except Exception as error:
+            print(f"Trend list {place} failed: {error}")
+    return ", ".join(words)
 
 
 def trim(samples):
@@ -81,8 +100,7 @@ def say(key, line, models):
     raise RuntimeError("Gemini would not voice a line (free limit reached?). " + problem[:300])
 
 
-def review_text(idea, searched, story):
-    source = "live web search" if searched else "no live search, so this is a guess"
+def review_text(idea, source, story):
     lines = [f"STORY FOR REVIEW: {story['title']}", f"Niche: {idea['niche']} ({source})", f"Why: {idea['why']}",
              f"Place: {story['place']}, {story['mood']}. Objects: {', '.join(story['sizes'])}", ""]
     for n, ((_, _, line), english) in enumerate(zip(story["beats"], story["english"]), 1):
@@ -101,8 +119,8 @@ def main():
     if not key:
         sys.exit("The GEMINI_API_KEY secret is missing.")
     items = freeplay.load_items()
-    idea, searched = scout(key, [item["name"] for item in items.values()])
-    story = freeplay.write_story(key, items, language="am", models=STORY_MODELS,
+    idea, source = scout(key, [item["name"] for item in items.values()])
+    story = freeplay.write_story(key, items, language="am", models=STORY_MODELS, rounds=6, wait=45,
                                  idea=trend.saved(idea, datetime.date.today(), [i["name"] for i in items.values()]))
     credits, unknown = freeplay.credit_lines(story["sizes"], items)
     plan = {
@@ -119,7 +137,7 @@ def main():
     if os.path.exists("approved/voice.flac"):
         os.remove("approved/voice.flac")           # never pair an old voice with a new story
     save(plan)
-    telegram("sendMessage", {"text": review_text(idea, searched, story)[:4096]})
+    telegram("sendMessage", {"text": review_text(idea, source, story)[:4096]})
 
     clips = []
     for number, (_, _, line) in enumerate(story["beats"], 1):

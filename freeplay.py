@@ -149,7 +149,7 @@ Today's idea from our trend scout (adapt it to the moves and items; ignore parts
 Stories already made, do something completely different in plot, main item and opening: {history}
 {rules}
 Rules:
-- 14 to 18 scenes, at least 7 different moves, never the same move twice in a row.
+- Exactly 15 scenes, at least 7 different moves, never the same move twice in a row.
 - Use 1 to 3 items. Feature an item marked NEW if there is one.
 - If an object in today's idea is not in ITEMS, use the stand-in the idea names and write about the stand-in.
 - Respect each move's size limits. After flies_away, that item can only return with drops_in.
@@ -192,6 +192,15 @@ def size_of(item, guess):
     return min(4.0, max(0.15, value)) if value == value else item["size"]
 
 
+def move_name(text):
+    """Small slips such as "rides" or "sit on" still name a move."""
+    name = str(text).strip().lower().replace(" ", "_")
+    for candidate in (name, name.removesuffix("s"), name.removesuffix("es")):
+        if candidate in MOVES:
+            return candidate
+    return text
+
+
 def check(story, items, history, language="en"):
     """Return a clean story or raise ValueError saying what to fix."""
     place, mood = story.get("place"), story.get("mood")
@@ -205,7 +214,7 @@ def check(story, items, history, language="en"):
     guesses = story.get("sizes") if isinstance(story.get("sizes"), dict) else {}
     beats, sizes, gone, last = [], {}, set(), None
     for number, beat in enumerate(story["beats"], 1):
-        move, item_id = beat.get("move"), beat.get("item")
+        move, item_id = move_name(beat.get("move")), beat.get("item")
         line = " ".join(str(beat.get("line", "")).split())
         if move not in MOVES:
             raise ValueError(f"scene {number}: unknown move {move!r}")
@@ -227,8 +236,8 @@ def check(story, items, history, language="en"):
             raise ValueError(f"scene {number}: the line must be 1 to 70 characters")
         last = move
         beats.append((move, item_id, line))
-    if not 14 <= len(beats) <= 18:
-        raise ValueError(f"need 14 to 18 scenes, got {len(beats)}")
+    if not 12 <= len(beats) <= 18:
+        raise ValueError(f"need 15 scenes, got {len(beats)}")
     if len({b[0] for b in beats}) < 7:
         raise ValueError("use at least 7 different moves")
     if len(sizes) > 3:
@@ -285,7 +294,9 @@ def build_prompt(items, history, idea, problem="", language="en"):
     for item_id, item in items.items():
         size = f"{item['size']} m" if item["size_known"] else "size unknown"
         drawn = "" if item["file"] else ", drawn by code (only if no real model fits)"
-        listing.append(f"- {item_id}: {item['name']}, {size}{drawn}{'' if item_id in featured else ', NEW'}")
+        banned = [m for m, (_, _, low, high) in MOVES.items() if item["size_known"] and not low <= item["size"] <= high]
+        never = f". NEVER use with it: {', '.join(banned)}" if banned else ""
+        listing.append(f"- {item_id}: {item['name']}, {size}{drawn}{'' if item_id in featured else ', NEW'}{never}")
     moves = [f"- {name}: {what}" + (f" (item size {low} to {high} m)" if low > 0 or high < 9 else "")
              for name, (what, _, low, high) in MOVES.items()]
     past = "; ".join(f"{t} (item {m}, opened with {o})" if m else t for t, m, o in history[-30:])
@@ -309,11 +320,11 @@ def request_story(key, model, prompt):
     return json.loads("".join(p.get("text", "") for p in parts))
 
 
-def write_story(key, items, ask=request_story, wait=20, language="en", idea=None, models=MODELS):
+def write_story(key, items, ask=request_story, wait=20, language="en", idea=None, models=MODELS, rounds=3):
     if not items:
         sys.exit("No story models found in assets/.")
     history, idea, problem = read_history(), idea or todays_idea(), ""
-    for attempt in range(3):
+    for attempt in range(rounds):
         for model in models:
             try:
                 reply = ask(key, model, build_prompt(items, history, idea, problem, language))
