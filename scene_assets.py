@@ -566,6 +566,15 @@ class Show:
 
         build_town(house, copies, car_variants())
 
+        self.build_cast()
+        self.camera = link(bpy.data.objects.new("cam", bpy.data.cameras.new("cam")))
+        self.camera.data.sensor_fit, self.camera.data.sensor_height = "VERTICAL", 36
+        sc.camera = self.camera
+        self.render_settings()
+
+    def build_cast(self):
+        """Props for the tree story. free_scene.FreeShow replaces this."""
+        plan = self.plan
         # the item stuck in the tree
         bpy.context.view_layer.update()
         leaves = verts(list(self.tree.children))
@@ -603,11 +612,6 @@ class Show:
                             material(f"s{i}", colors[i % 5], 0.3, emit=0.2))
             self.shards.append(o)
         self.air = lines_object("air", material("air", (0.9, 0.93, 1.0), 0.4, emit=0.6), 0.006)
-
-        self.camera = link(bpy.data.objects.new("cam", bpy.data.cameras.new("cam")))
-        self.camera.data.sensor_fit, self.camera.data.sensor_height = "VERTICAL", 36
-        sc.camera = self.camera
-        self.render_settings()
 
     def make_item(self, name, filename, fallback, height):
         path = os.path.join(ASSETS, filename) if filename else None
@@ -981,7 +985,11 @@ def main():
     os.makedirs(out, exist_ok=True)
 
     started = time.time()
-    stage = Show(plan)
+    if plan.get("mode") == "free":
+        from free_scene import FreeShow
+        stage = FreeShow(plan)
+    else:
+        stage = Show(plan)
     print(f"World built in {time.time() - started:.0f} s", flush=True)
 
     if args.stills:

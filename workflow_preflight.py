@@ -12,6 +12,9 @@ CODE_FILES = (
     "prepare_assets.py",
     "scene_assets.py",
     "story.py",
+    "freeplay.py",
+    "choreo.py",
+    "free_scene.py",
     "actor.py",
     "rig.py",
     "finish.py",
@@ -258,8 +261,8 @@ def validate(root, stage, make, story, env=None):
         return [f"Unknown preflight stage {stage!r}."], notices
     if make not in {"preview", "video"}:
         errors.append(f"MAKE must be preview or video, got {make!r}.")
-    if story not in {"showcase", "daily"}:
-        errors.append(f"STORY must be showcase or daily, got {story!r}.")
+    if story not in {"showcase", "daily", "free"}:
+        errors.append(f"STORY must be showcase, daily or free, got {story!r}.")
 
     for filename in CODE_FILES:
         if not (root / filename).is_file():
@@ -285,8 +288,8 @@ def validate(root, stage, make, story, env=None):
     if not font.is_file() or font.stat().st_size == 0:
         notices.append("Optional fonts/Anton-Regular.ttf missing; ffmpeg will use a fallback font.")
 
-    if stage in {"plan", "runtime"} and story == "daily" and not env.get("GEMINI_API_KEY", "").strip():
-        errors.append("STORY=daily requires the GEMINI_API_KEY secret.")
+    if stage in {"plan", "runtime"} and story in {"daily", "free"} and not env.get("GEMINI_API_KEY", "").strip():
+        errors.append(f"STORY={story} requires the GEMINI_API_KEY secret.")
     if stage in {"plan", "join"}:
         if not env.get("TOKEN", "").strip():
             errors.append("Telegram output requires the TELEGRAM_BOT_TOKEN secret.")

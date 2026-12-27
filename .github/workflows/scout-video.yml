@@ -8,10 +8,10 @@ on:
         options: [preview, video]
         default: preview
       story:
-        description: showcase = the kite story, daily = a new one
+        description: free = new story with your models, daily = tree story, showcase = kite
         type: choice
-        options: [showcase, daily]
-        default: showcase
+        options: [free, daily, showcase]
+        default: free
   schedule:
     - cron: "17 7 * * *"   # after the Trend scout run
 
@@ -20,7 +20,7 @@ concurrency:
 
 env:
   MAKE: ${{ inputs.make || 'video' }}
-  STORY: ${{ inputs.story || 'daily' }}
+  STORY: ${{ inputs.story || 'free' }}
 
 jobs:
   plan:
@@ -59,7 +59,7 @@ jobs:
           python workflow_preflight.py runtime
           python prepare_assets.py
       - name: Remember the story
-        if: env.STORY == 'daily' && env.MAKE == 'video'
+        if: env.STORY != 'showcase' && env.MAKE == 'video'
         run: |
           git config user.name "video-bot"
           git config user.email "video-bot@users.noreply.github.com"

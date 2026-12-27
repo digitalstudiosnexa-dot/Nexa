@@ -1,5 +1,4 @@
 """Trend scout: every 2 days, finds what is doing well in short videos and sends ideas to Telegram."""
-import glob
 import json
 import os
 import re
@@ -9,28 +8,27 @@ import urllib.parse
 import urllib.request
 
 from finish import CC0_BY, telegram
-from story import ACTIONS
+from freeplay import MOVES, PLACES, load_items
 
 MODELS = ["gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemini-flash-latest"]
 IDEAS = "ideas.md"      # everything suggested so far
-THEME = "theme.txt"     # the top idea; prepare.py gives it to Gemini for daily stories
+THEME = "theme.txt"     # both ideas; the video uses one per day
 TRENDS = "https://trends.google.com/trending/rss?geo=US"
-MOVES = ["walk to", "push", "carry", "sit on", "ride", "chase", "falls on him"]
-
 PROMPT = """You scout ideas for a faceless vertical video channel. Each video is 60-90 s, 3D, with
-one man, in a yard and a small town, told as a chain: "Your X... So you... But...".
+one man and a few objects, told as a chain: "You find... So you... But...".
 {research}
-Suggest 2 ideas that fit this format and that people are watching now. Family friendly.
+Suggest 2 ideas that fit this format and that people are watching now. The two must be completely
+different from each other in plot and main object. Family friendly.
 No brands, real people, film or game characters.
-Actions already built: {actions}
+The only things that can happen (moves): {actions}
+Places: {places}
 3D models already owned: {owned}
-General moves planned next: {moves}
 Do not repeat these earlier ideas: {past}
 Reply with JSON only:
 {{"ideas": [{{"title": "...", "niche": "...", "why": "one sentence on what you saw",
-"lines": ["8 to 12 short story lines"], "models": [{{"name": "...", "search": "2 words"}}],
-"moves": ["every movement needed that is not in the built actions"]}}]}}
-"models" lists only models NOT already owned."""
+"lines": ["14 to 16 short story lines, each one possible with a move above"],
+"models": [{{"name": "...", "search": "2 words"}}]}}]}}
+"models" lists only objects NOT already owned, at most 2 per idea."""
 
 
 def fetch(request):
@@ -52,7 +50,6 @@ def parse(text):
     for idea in ideas:
         idea["title"], idea["lines"][0], idea["niche"], idea["why"]  # all must be there
         idea.setdefault("models", [])
-        idea.setdefault("moves", [])
     if not ideas:
         raise ValueError("no ideas")
     return ideas
@@ -79,18 +76,19 @@ def ask(key, prompt, search):
 
 
 def message(idea):
-    ready = not idea["models"] and not idea["moves"]
     text = [f"IDEA: {idea['title']}", f"Niche: {idea['niche']}", f"Why: {idea['why']}", ""]
-    text += [f"{n}. {line}" for n, line in enumerate(idea["lines"][:12], 1)]
+    text += [f"{n}. {line}" for n, line in enumerate(idea["lines"][:16], 1)]
     if idea["models"]:
         text += ["", "Models to upload (GLB, under 25 MB, check it says CC Attribution):"]
         for m in idea["models"][:8]:
             query = urllib.parse.quote(str(m.get("search") or m["name"]))
             text.append(f"• {m['name']}: https://sketchfab.com/search?type=models&features=downloadable"
                         f"&licenses={CC0_BY}&q={query}")
-    if idea["moves"]:
-        text += ["", "Needs new code for: " + ", ".join(map(str, idea["moves"][:8]))]
-    text += ["", "Status: possible with what you have." if ready else "Status: cannot be made yet."]
+    if idea["models"]:
+        text += ["", "Upload them to assets/ and they are used automatically. "
+                     "Until then the video uses models you already have."]
+    else:
+        text += ["", "Status: possible with what you have."]
     return "\n".join(text)[:4000]
 
 
@@ -106,9 +104,9 @@ def main():
     if os.path.exists(IDEAS):
         with open(IDEAS, encoding="utf-8") as f:
             past = [line[3:].strip() for line in f if line.startswith("## ")][-30:]
-    owned = [re.sub(r"[_-]+", " ", os.path.basename(p)[:-4]) for p in glob.glob("assets/*.glb")]
-    values = {"actions": "; ".join(what for what, _ in ACTIONS.values()), "owned": ", ".join(owned),
-              "moves": ", ".join(MOVES), "past": "; ".join(past) or "(none)"}
+    owned = [item["name"] for item in load_items().values()]
+    values = {"actions": "; ".join(move[0] for move in MOVES.values()), "owned": ", ".join(owned),
+              "places": "; ".join(PLACES.values()), "past": "; ".join(past) or "(none)"}
 
     ideas, searched = ask(key, PROMPT.format(
         research="First search the web for short-video story and animation niches doing well this week.",
@@ -131,9 +129,9 @@ def main():
         for idea in ideas:
             f.write(f"## {' '.join(str(idea['title']).split())}\n\n{message(idea)}\n\n")
     with open(THEME, "w", encoding="utf-8") as f:
-        top = ideas[0]
-        f.write(f"{top['title']} (niche: {top['niche']}). Why: {top['why']}\n"
-                f"Suggested lines: {' / '.join(map(str, top['lines'][:12]))}\n"[:1500])
+        f.write("\n---\n".join(
+            f"{i['title']} (niche: {i['niche']}). Why: {i['why']}\n"
+            f"Suggested lines: {' / '.join(map(str, i['lines'][:15]))}"[:1500] for i in ideas) + "\n")
 
 
 if __name__ == "__main__":

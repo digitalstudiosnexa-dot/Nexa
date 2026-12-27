@@ -15,6 +15,7 @@ import numpy as np
 import soundfile as sf
 from kokoro_onnx import Kokoro
 
+import freeplay
 from story import ACTIONS, SHOWCASE
 
 VOICE = "af_heart"     # try "am_michael" for a male voice
@@ -173,7 +174,52 @@ def ask_gemini(key):
     sys.exit("Gemini could not write a usable story. Check the GEMINI_API_KEY secret.")
 
 
+def speak(lines, shortest):
+    """Voice every line; returns beat timings and the sound track."""
+    tts = Kokoro("kokoro-v1.0.onnx", "voices-v1.0.bin")
+    beats, audio, start = [], [], 0
+    for line, seconds in zip(lines, shortest):
+        samples, rate = tts.create(line, voice=VOICE, speed=1.0, lang="en-us")
+        frames = round(max(seconds, len(samples) / rate + 1.2) * FPS)
+        block = np.zeros(frames * rate // FPS, dtype=np.float32)
+        lead = int(0.25 * rate)
+        piece = samples[: len(block) - lead]
+        block[lead:lead + len(piece)] = piece
+        audio.append(block)
+        beats.append({"line": line, "start": start, "frames": frames,
+                      "speech": [0.25, round(0.25 + len(piece) / rate, 3)]})
+        start += frames
+    sf.write("voice.wav", np.concatenate(audio), rate)
+    return beats, start
+
+
+def make_free():
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not key:
+        sys.exit("The GEMINI_API_KEY secret is missing.")
+    items = freeplay.load_items()
+    story = freeplay.write_story(key, items)
+    beats, total = speak([b[2] for b in story["beats"]], [freeplay.MOVES[b[0]][1] for b in story["beats"]])
+    for beat, (move, item_id, _) in zip(beats, story["beats"]):
+        beat.update(action=move, item=item_id)
+    credits, unknown = freeplay.credit_lines(story["sizes"], items)
+    plan = {
+        "mode": "free", "title": story["title"], "place": story["place"], "mood": story["mood"],
+        "items": {i: {"file": items[i]["file"], "fallback": items[i]["fallback"], "size": size,
+                      "rotation": items[i]["rotation"]} for i, size in story["sizes"].items()},
+        "fps": FPS, "total": total, "beats": beats, "wishlist": story["wishlist"],
+        "credits": credits, "uncredited": unknown,
+    }
+    with open("plan.json", "w") as f:
+        json.dump(plan, f, indent=1)
+    with open(HISTORY, "a") as f:
+        f.write(freeplay.history_line(story) + "\n")
+    print(f"{plan['title']}: {len(beats)} scenes, {total / FPS:.1f} s, {story['place']}, {story['mood']}")
+
+
 def main():
+    if os.environ.get("STORY") == "free":
+        return make_free()
     if os.environ.get("STORY", "showcase") == "daily":
         key = os.environ.get("GEMINI_API_KEY", "").strip()
         if not key:

@@ -1,5 +1,12 @@
 # Story item models
 
+**Free stories (the default): just upload `name.glb` here.** It is used automatically:
+the name comes from the file name, the credit from inside the Sketchfab file and the
+size from Gemini. A `catalog.json` entry is only needed to override size or rotation.
+Models move as solid objects (their own legs or wheels do not animate).
+
+The rest of this page is about the older tree story (`daily` and `showcase`).
+
 Add an item model as `assets/<model>.glb`, then add an entry under
 `story_items` in `catalog.json`:
 
