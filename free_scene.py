@@ -40,6 +40,14 @@ class FreeShow(base.Show):
                      for i, col in self.library.items()}
         self.states = choreo.timeline_states(plan["beats"], self.dims)
 
+    def render_settings(self):
+        super().render_settings()
+        if self.plan.get("quality") == "high":
+            sc = self.scene
+            sc.render.resolution_x, sc.render.resolution_y = 720, 1280
+            sc.cycles.samples, sc.cycles.adaptive_threshold = 28, 0.04
+            sc.render.image_settings.quality = 96
+
     def build_item(self, item_id, item):
         """A hidden collection with the model at the right size, standing on 0,0,0."""
         before = set(bpy.data.objects)

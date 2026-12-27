@@ -44,7 +44,7 @@ MOODS = {"day": "bright daytime", "golden": "warm evening sun", "dusk": "blue du
 
 # files that build the world; they are never story items
 WORLD = ("free_-_skybox*", "tree_animate*", "generic_passenger_car_pack*", "man_in_white*", "farm_house*",
-         "wooden_fence*", "ladder_metallic_tool*", "dewalt_*", "nathan_*")
+         "wooden_fence*", "ladder_metallic_tool*", "dewalt_*", "nathan_*", "new_man*")
 # models already in the repo for the scenery that can also star in a story: id -> (name, files, size)
 BUILT_IN = {"ladder": ("ladder", "ladder_metallic_tool.glb", 1.6),
             "fence": ("wooden fence panel", "wooden_fence.glb", 2.4),
@@ -153,7 +153,7 @@ Rules:
 - Use 1 to 3 items. Feature an item marked NEW if there is one.
 - If an object in today's idea is not in ITEMS, use the stand-in the idea names and write about the stand-in.
 - Respect each move's size limits. After flies_away, that item can only return with drops_in.
-- Each line: simple English, at most 10 words, no emojis, brands or real people.
+{wording}
 - A line must describe only what its move shows. Call items by what they are.
 - A clear beginning, rising trouble, and a surprising ending. Family friendly.
 - For every item marked "size unknown", give its realistic longest side in "sizes".
@@ -192,11 +192,16 @@ def size_of(item, guess):
     return min(4.0, max(0.15, value)) if value == value else item["size"]
 
 
-def check(story, items, history):
+def check(story, items, history, language="en"):
     """Return a clean story or raise ValueError saying what to fix."""
     place, mood = story.get("place"), story.get("mood")
     if place not in PLACES or mood not in MOODS:
         raise ValueError(f"place must be one of {list(PLACES)} and mood one of {list(MOODS)}")
+    english = [" ".join(str(b.get("english", "")).split())[:120] for b in story["beats"]]
+    if language == "am":
+        for number, beat in enumerate(story["beats"], 1):
+            if not re.search("[\u1200-\u137f]", str(beat.get("line", ""))):
+                raise ValueError(f"scene {number}: the line must be Amharic in Ethiopic script")
     guesses = story.get("sizes") if isinstance(story.get("sizes"), dict) else {}
     beats, sizes, gone, last = [], {}, set(), None
     for number, beat in enumerate(story["beats"], 1):
@@ -241,7 +246,7 @@ def check(story, items, history):
     wishlist = [" ".join(str(w).split())[:40] for w in story.get("wishlist", []) if str(w).strip()]
     return {"title": " ".join(str(story.get("title") or "New story").replace("|", " ").split())[:80],
             "place": place, "mood": mood, "beats": beats, "sizes": sizes, "main": main,
-            "wishlist": wishlist[:3]}
+            "wishlist": wishlist[:3], "english": english}
 
 
 def addis_today():
@@ -266,7 +271,15 @@ def todays_idea(path="theme.txt", today=None):
     return ideas[today.toordinal() % len(ideas)] if ideas else "(none: invent your own)"
 
 
-def build_prompt(items, history, idea, problem=""):
+WORDING = {
+    "en": "- Each line: simple English, at most 10 words, no emojis, brands or real people.",
+    "am": "- Each line and the title: natural, everyday spoken Amharic in Ethiopic script, at most 10 words, "
+          "no emojis, brands or real people. Speak to a man as \"you\". It must sound like a native "
+          "storyteller, not a translation.\n- Add to every scene an \"english\" field with its meaning.",
+}
+
+
+def build_prompt(items, history, idea, problem="", language="en"):
     featured = {main for _, main, _ in history}
     listing = []
     for item_id, item in items.items():
@@ -280,7 +293,7 @@ def build_prompt(items, history, idea, problem=""):
         moves="\n".join(moves), items="\n".join(listing),
         places=", ".join(f"{k} ({v})" for k, v in PLACES.items()),
         moods=", ".join(f"{k} ({v})" for k, v in MOODS.items()),
-        idea=idea, history=past or "(none yet)",
+        idea=idea, history=past or "(none yet)", wording=WORDING[language],
         rules=f"Your last answer was rejected: {problem}. Fix that." if problem else "")
 
 
@@ -296,15 +309,15 @@ def request_story(key, model, prompt):
     return json.loads("".join(p.get("text", "") for p in parts))
 
 
-def write_story(key, items, ask=request_story, wait=20):
+def write_story(key, items, ask=request_story, wait=20, language="en", idea=None, models=MODELS):
     if not items:
         sys.exit("No story models found in assets/.")
-    history, idea, problem = read_history(), todays_idea(), ""
+    history, idea, problem = read_history(), idea or todays_idea(), ""
     for attempt in range(3):
-        for model in MODELS:
+        for model in models:
             try:
-                reply = ask(key, model, build_prompt(items, history, idea, problem))
-                return check(reply, items, history)
+                reply = ask(key, model, build_prompt(items, history, idea, problem, language))
+                return check(reply, items, history, language)
             except Exception as error:
                 problem = str(error)[:300]
                 print(f"{model} failed: {problem}")

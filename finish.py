@@ -55,6 +55,9 @@ Style: C,Anton,128,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,0,0,0,0,100,100,1
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
+    if plan.get("language") == "am":            # Anton has no Ethiopic letters
+        head = head.replace("Style: C,Anton,128,", "Style: C,Noto Sans Ethiopic,104,").replace(
+            "&H80000000,0,0,0,0,", "&H80000000,-1,0,0,0,")
     events = []
     for beat in plan["beats"]:
         base = beat["start"] / plan["fps"]

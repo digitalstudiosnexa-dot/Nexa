@@ -3,14 +3,14 @@ on:
   workflow_dispatch:
     inputs:
       make:
-        description: preview = test pictures, video = full video
+        description: story = write one for review, preview = test pictures, video = full video
         type: choice
-        options: [preview, video]
+        options: [story, preview, video]
         default: preview
       story:
-        description: free = new story with your models, daily = tree story, showcase = kite
+        description: approved = the reviewed story, free = new story, daily = tree story, showcase = kite
         type: choice
-        options: [free, daily, showcase]
+        options: [approved, free, daily, showcase]
         default: free
   schedule:
     - cron: "17 7 * * *"   # after the Trend scout run
@@ -23,7 +23,40 @@ env:
   STORY: ${{ inputs.story || 'free' }}
 
 jobs:
+  story:
+    if: inputs.make == 'story'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Write the Amharic story and send it for review
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+          pip install -q numpy soundfile
+          python approve.py
+      - name: Save the story
+        if: always()
+        run: |
+          if [ ! -f approved/story.json ]; then exit 0; fi
+          git config user.name "video-bot"
+          git config user.email "video-bot@users.noreply.github.com"
+          git add approved
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Save story for review"
+          git pull --rebase
+          git push
+
   plan:
+    if: inputs.make != 'story'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -48,6 +81,11 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
+          if [ "$STORY" = approved ]; then
+            pip install -q numpy soundfile
+            python prepare_assets.py
+            exit 0
+          fi
           pip install -q kokoro-onnx==0.5.0 soundfile
           url=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
           wget -q -O kokoro-v1.0.onnx "$url/kokoro-v1.0.onnx" || {
@@ -145,7 +183,7 @@ jobs:
       - name: Install ffmpeg and caption font
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q ffmpeg
+          sudo apt-get install -y -q ffmpeg fonts-noto-core
           mkdir -p fonts
           wget -q -O fonts/Anton-Regular.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/anton/Anton-Regular.ttf \
             || echo "Anton font download unavailable; ffmpeg will use its fallback font."

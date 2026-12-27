@@ -114,6 +114,15 @@ class StoryTests(unittest.TestCase):
                 **self.items["leaf_blower"], "size": 1.0}}, [])
 
 
+    def test_amharic_story_must_be_in_amharic(self):
+        with self.assertRaisesRegex(ValueError, "Ethiopic"):
+            freeplay.check(story("chair"), self.items, [], "am")
+        amharic = story("chair")
+        for beat in amharic["beats"]:
+            beat.update(line="ወንበር አገኘህ።", english="You found a chair.")
+        self.assertEqual(freeplay.check(amharic, self.items, [], "am")["english"][0], "You found a chair.")
+
+
 class MoveTests(unittest.TestCase):
     def test_every_move_at_every_size(self):
         for name, (_, seconds, low, high) in freeplay.MOVES.items():

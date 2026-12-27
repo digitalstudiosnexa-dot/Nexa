@@ -524,6 +524,12 @@ def cluster_offsets(count=101):
 
 
 def load_man():
+    new = os.path.join(ASSETS, "new_man.glb")        # an uploaded, already rigged character
+    if os.path.isfile(new):
+        objs = import_glb_file(new)
+        if not any(o.type == "ARMATURE" for o in objs):
+            raise SystemExit("assets/new_man.glb has no skeleton. Upload a rigged character.")
+        return actor.Actor(objs)
     path = glob.glob(os.path.join(ASSETS, "man_in_white*.glb"))
     if not path:
         raise SystemExit(f"Missing file: {ASSETS}/man_in_white_t-shirt_and_jeans_walking.glb")
