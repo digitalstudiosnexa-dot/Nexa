@@ -1,0 +1,148 @@
+name: Auto video
+on:
+  workflow_dispatch:
+    inputs:
+      make:
+        description: preview = test pictures, video = full video
+        type: choice
+        options: [preview, video]
+        default: preview
+      story:
+        description: showcase = the kite story, daily = a new one
+        type: choice
+        options: [showcase, daily]
+        default: showcase
+  # Daily run, 8:17 AM Addis Ababa. Remove the two # signs once the test video looks right.
+  # schedule:
+  #   - cron: "17 5 * * *"
+
+concurrency:
+  group: auto-video
+
+env:
+  MAKE: ${{ inputs.make || 'video' }}
+  STORY: ${{ inputs.story || 'daily' }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    outputs:
+      shards: ${{ steps.split.outputs.shards }}
+      count: ${{ steps.split.outputs.count }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Write story and voice
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          pip install -q kokoro-onnx==0.5.0 soundfile
+          url=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
+          wget -q $url/kokoro-v1.0.onnx $url/voices-v1.0.bin
+          python prepare.py
+      - name: Remember the story
+        if: env.STORY == 'daily' && env.MAKE == 'video'
+        run: |
+          git config user.name "video-bot"
+          git config user.email "video-bot@users.noreply.github.com"
+          git add history.txt
+          git commit -m "Add story to history" && git push || echo "History not saved"
+      - name: Split the work
+        id: split
+        run: |
+          n=18; if [ "$MAKE" = preview ]; then n=3; fi
+          echo "count=$n" >> "$GITHUB_OUTPUT"
+          echo "shards=[$(seq -s, 0 $((n - 1)))]" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: plan
+          path: |
+            plan.json
+            voice.wav
+          retention-days: 3
+
+  render:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Install Blender
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q libxrender1 libxi6 libxkbcommon0 libsm6 libxxf86vm1 libxfixes3 libgl1
+          pip install -q bpy==4.5.0
+      - uses: actions/download-artifact@v8
+        with:
+          name: plan
+      - name: Render
+        env:
+          COUNT: ${{ needs.plan.outputs.count }}
+        run: |
+          extra=""; if [ "$MAKE" = preview ]; then extra="--stills"; fi
+          python scene.py --shard ${{ matrix.shard }} --shards "$COUNT" --out out $extra
+      - uses: actions/upload-artifact@v7
+        with:
+          name: frames-${{ matrix.shard }}
+          path: out
+          retention-days: 1
+
+  join:
+    needs: [plan, render]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: plan
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: frames-*
+          merge-multiple: true
+          path: out
+      - name: Install ffmpeg and caption font
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
+          mkdir -p fonts
+          wget -q -O fonts/Anton-Regular.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/anton/Anton-Regular.ttf
+      - name: Join and send to Telegram
+        env:
+          TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python3 finish.py
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: result
+          path: |
+            final.mp4
+            sheet.jpg
+          if-no-files-found: ignore
+          retention-days: 7
+
+  notify:
+    needs: [plan, render, join]
+    if: failure()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Tell me it failed
+        env:
+          TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+          LINK: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          curl -sS -o /dev/null --form-string chat_id="$CHAT" --form-string text="Video run failed: $LINK" \
+            "https://api.telegram.org/bot$TOKEN/sendMessage"
