@@ -1,10 +1,12 @@
-"""Chooses or writes the story, records the voice, and saves plan.json + voice.wav.
+"""Chooses or writes an asset-aware story, then saves plan.json + voice.wav.
 
 STORY=showcase  the fixed kite story (default)
 STORY=daily     Gemini writes a new one from the actions in story.py
 """
 import json
+import math
 import os
+import re
 import sys
 import time
 import urllib.request
@@ -13,21 +15,24 @@ import numpy as np
 import soundfile as sf
 from kokoro_onnx import Kokoro
 
-from story import ACTIONS, ITEMS, SHOWCASE
+from story import ACTIONS, SHOWCASE
 
 VOICE = "af_heart"     # try "am_michael" for a male voice
 FPS = 24
-MIN_TOTAL = 62         # seconds: just over one minute
 MODELS = ["gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemini-flash-latest"]
 HISTORY = "history.txt"
+CATALOG = "assets/catalog.json"
 AFTER_BALLOONS = {"shoot_past", "leaf_blower_steer", "blown_across_town", "pop_balloons"}
+FALLBACKS = {"kite", "chair", "leaf_blower", "balloon", "generic_prop"}
 
 PROMPT = """You write a funny vertical video story in second person, as a chain:
 "Your X... So you... But... So you..." Each line is one scene, and each scene is shown
 by exactly one ACTION from this list (nothing else can be drawn):
 {actions}
 
-The item stuck in the tree is one of: {items}.
+The item stuck in the tree must be one of these available, renderable choices:
+{items}
+For a missing GLB, the renderer uses the listed simplified code-generated fallback.
 Rules:
 - 13 to 16 scenes. The first action is stuck_in_tree. The last action is both_stuck.
 - Each line: simple English, at most 10 words, no emojis, no brand names, no real people.
@@ -47,8 +52,8 @@ Reply with JSON only:
 def check(story):
     """Raise ValueError if the story cannot be drawn."""
     item = story.get("item")
-    if item not in ITEMS:
-        raise ValueError(f"unknown item {item!r}")
+    if item not in available_items():
+        raise ValueError(f"item {item!r} is not available to the renderer")
     beats = [(b["action"], " ".join(str(b["line"]).split())) for b in story["beats"]]
     if not 12 <= len(beats) <= 18:
         raise ValueError(f"{len(beats)} scenes")
@@ -72,13 +77,84 @@ def check(story):
             "beats": beats, "wishlist": wishlist[:3]}
 
 
+def available_items():
+    with open(CATALOG, encoding="utf-8") as f:
+        catalog = json.load(f)
+    if not isinstance(catalog, dict):
+        raise ValueError(f"{CATALOG} must contain a JSON object")
+    entries = catalog.get("story_items")
+    if not isinstance(entries, dict):
+        raise ValueError(f"{CATALOG} must contain a story_items object")
+
+    available = {}
+    for item_id, entry in entries.items():
+        if not isinstance(item_id, str) or not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", item_id):
+            raise ValueError(f"Invalid story item ID: {item_id!r}")
+        if not isinstance(entry, dict):
+            raise ValueError(f"Story item {item_id!r} must be an object")
+        name = entry.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError(f"Story item {item_id!r} needs a display name")
+
+        filename = entry.get("file")
+        if filename is not None and (
+            not isinstance(filename, str)
+            or os.path.basename(filename) != filename
+            or not filename.lower().endswith(".glb")
+        ):
+            raise ValueError(f"Story item {item_id!r} needs a GLB filename inside assets/")
+        fallback = entry.get("fallback")
+        if not isinstance(fallback, str) or fallback not in FALLBACKS:
+            raise ValueError(f"Story item {item_id!r} needs a supported code fallback")
+        file_path = os.path.join("assets", filename) if filename is not None else None
+        has_file = file_path is not None and os.path.isfile(file_path) and os.path.getsize(file_path) > 0
+        if filename is not None and not has_file:
+            print(f"GLB assets/{filename} missing or empty; using {fallback} code fallback")
+
+        height = float(entry.get("height", 1.8))
+        rotation = entry.get("rotation_degrees", [0, 0, 0])
+        if not math.isfinite(height) or not 0.05 <= height <= 20:
+            raise ValueError(f"Story item {item_id!r} has an invalid height")
+        if (
+            not isinstance(rotation, list)
+            or len(rotation) != 3
+            or not all(isinstance(v, (int, float)) and math.isfinite(v) for v in rotation)
+        ):
+            raise ValueError(f"Story item {item_id!r} needs three rotation_degrees values")
+        tether = entry.get("tether", False)
+        if not isinstance(tether, bool):
+            raise ValueError(f"Story item {item_id!r} tether must be true or false")
+
+        available[item_id] = {
+            "name": name.strip(),
+            "file": filename if has_file else None,
+            "fallback": fallback,
+            "height": height,
+            "rotation_degrees": rotation,
+            "tether": tether,
+        }
+    return available
+
+
+def beat_frames(action, speech, sample_rate):
+    duration = max(ACTIONS[action][1], len(speech) / sample_rate + 1.2)
+    return round(duration * FPS)
+
+
 def ask_gemini(key):
     history = "; ".join(open(HISTORY).read().split("\n")[-40:]) if os.path.exists(HISTORY) else ""
     theme = open("theme.txt", encoding="utf-8").read().strip() if os.path.exists("theme.txt") else ""
+    items = available_items()
+    if not items:
+        sys.exit(f"No story items are configured in {CATALOG}.")
     prompt = PROMPT.format(
         theme=theme or "(none)",
         actions="\n".join(f"- {name}: {what}" for name, (what, _) in ACTIONS.items()),
-        items=", ".join(ITEMS), history=history or "(none yet)")
+        items="\n".join(
+            f"- {item_id}: {item['name']} "
+            f"({'assets/' + item['file'] if item['file'] else item['fallback'] + ' procedural fallback'})"
+            for item_id, item in items.items()),
+        history=history or "(none yet)")
     body = {"contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {"responseMimeType": "application/json", "temperature": 1.1}}
     for attempt in range(2):
@@ -107,18 +183,20 @@ def main():
             f.write(story["title"].replace("\n", " ") + "\n")
     else:
         story = {**SHOWCASE, "wishlist": []}
+    items = available_items()
+    if story["item"] not in items:
+        sys.exit(f"Story item {story['item']!r} is not configured in {CATALOG}.")
+    item = items[story["item"]]
 
     tts = Kokoro("kokoro-v1.0.onnx", "voices-v1.0.bin")
     speech, rate = [], 24000
     for action, line in story["beats"]:
         samples, rate = tts.create(line, voice=VOICE, speed=1.0, lang="en-us")
         speech.append(samples)
-    seconds = [max(ACTIONS[a][1], len(s) / rate + 1.2) for (a, _), s in zip(story["beats"], speech)]
-    extra = max(0.0, MIN_TOTAL - sum(seconds)) / len(seconds)
 
     beats, audio, start = [], [], 0
-    for (action, line), samples, length in zip(story["beats"], speech, seconds):
-        frames = round((length + extra) * FPS)
+    for (action, line), samples in zip(story["beats"], speech):
+        frames = beat_frames(action, samples, rate)
         block = np.zeros(frames * rate // FPS, dtype=np.float32)
         lead = int(0.25 * rate)
         piece = samples[: len(block) - lead]
@@ -129,8 +207,19 @@ def main():
         start += frames
 
     sf.write("voice.wav", np.concatenate(audio), rate)
-    plan = {"title": story["title"], "item": story["item"], "fps": FPS, "total": start,
-            "beats": beats, "wishlist": story["wishlist"]}
+    plan = {
+        "title": story["title"],
+        "item": story["item"],
+        "item_file": item["file"],
+        "item_fallback": item["fallback"],
+        "item_height": item["height"],
+        "item_rotation_degrees": item["rotation_degrees"],
+        "item_tether": item["tether"],
+        "fps": FPS,
+        "total": start,
+        "beats": beats,
+        "wishlist": story["wishlist"],
+    }
     with open("plan.json", "w") as f:
         json.dump(plan, f, indent=1)
     print(f"{plan['title']}: {len(beats)} scenes, {start / FPS:.1f} s, {start} frames")

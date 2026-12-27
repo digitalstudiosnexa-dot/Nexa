@@ -1,4 +1,4 @@
-"""Puts a skeleton inside the static 'man in white T-shirt' model and poses it."""
+"""Rig a static character model for the asset-aware renderer."""
 import bpy  # must come before bmesh
 import bmesh
 import numpy as np

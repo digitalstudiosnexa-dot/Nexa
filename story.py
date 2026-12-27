@@ -1,4 +1,4 @@
-"""What the video can show. Gemini may only use these actions; scene.py draws them."""
+"""What the video can show. Gemini may only use these actions; scene_assets.py draws them."""
 
 ITEMS = {"kite": "kite", "chair": "chair", "leaf_blower": "leaf blower", "balloon": "balloon"}
 

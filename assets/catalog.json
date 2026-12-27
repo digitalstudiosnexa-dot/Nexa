@@ -1,0 +1,34 @@
+{
+  "story_items": {
+    "kite": {
+      "name": "kite",
+      "file": "kite.glb",
+      "fallback": "kite",
+      "height": 2.8,
+      "rotation_degrees": [7, -29, -37],
+      "tether": true
+    },
+    "chair": {
+      "name": "chair",
+      "file": "chair.glb",
+      "fallback": "chair",
+      "height": 0.95,
+      "rotation_degrees": [0, 0, 0],
+      "tether": false
+    },
+    "leaf_blower": {
+      "name": "leaf blower",
+      "fallback": "leaf_blower",
+      "height": 1.7,
+      "rotation_degrees": [0, 0, 0],
+      "tether": false
+    },
+    "balloon": {
+      "name": "balloon",
+      "fallback": "balloon",
+      "height": 2.0,
+      "rotation_degrees": [0, 0, 0],
+      "tether": true
+    }
+  }
+}

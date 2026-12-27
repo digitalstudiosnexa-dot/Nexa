@@ -98,7 +98,7 @@ def main():
         plan = json.load(f)
 
     if os.environ.get("MAKE", "video") == "preview":
-        font = f"fontfile={FONT}:" if os.path.exists(FONT) else ""
+        font = f"fontfile={FONT}:" if os.path.isfile(FONT) and os.path.getsize(FONT) > 0 else ""
         run(["ffmpeg", "-y", "-loglevel", "error", "-pattern_type", "glob", "-i", "out/beat_*.jpg", "-vf",
              f"scale=432:768,drawtext={font}text='%{{eif\\:n+1\\:d}}':x=14:y=10:fontsize=54:"
              "fontcolor=white:borderw=4,tile=5x4:padding=6", "-frames:v", "1", "sheet.jpg"])

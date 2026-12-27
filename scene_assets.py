@@ -1,7 +1,7 @@
 """Builds the 3D world and renders the frames listed in plan.json.
 
-python scene.py --shard 0 --shards 16             one slice of the video, into frames/
-python scene.py --stills --shard 0 --shards 3     one test picture per story line, into stills/
+python scene_assets.py --shard 0 --shards 16             one slice of the video, into frames/
+python scene_assets.py --stills --shard 0 --shards 3     one test picture per story line, into stills/
 """
 import argparse
 import glob
@@ -76,8 +76,14 @@ def import_glb(pattern):
     paths = sorted(glob.glob(os.path.join(ASSETS, pattern)))
     if not paths:
         raise SystemExit(f"Missing file: {ASSETS}/{pattern}")
+    return import_glb_file(paths[0])
+
+
+def import_glb_file(path):
+    if not os.path.isfile(path):
+        raise SystemExit(f"Missing file: {path}")
     before = set(bpy.data.objects)
-    bpy.ops.import_scene.gltf(filepath=paths[0])
+    bpy.ops.import_scene.gltf(filepath=path)
     new = [o for o in bpy.data.objects if o not in before]
     bpy.context.view_layer.update()
     return new
@@ -122,6 +128,21 @@ def normalise(meshes, height, anchor=None, turn=0.0, widen=1.0):
     for o in meshes:
         o.data.transform(m)
         o.data.update()
+    return meshes
+
+
+def fit_centered(meshes, size):
+    """Center an arbitrary model and fit its longest dimension to size."""
+    points = verts(meshes)
+    center = (points.min(0) + points.max(0)) / 2
+    extent = points.max(0) - points.min(0)
+    longest = float(extent.max())
+    if longest <= 1e-6:
+        raise SystemExit("Story item has no usable model dimensions.")
+    transform = Matrix.Scale(size / longest, 4) @ Matrix.Translation(-Vector(center))
+    for obj in meshes:
+        obj.data.transform(transform)
+        obj.data.update()
     return meshes
 
 
@@ -410,6 +431,57 @@ def blower_model(name):
     return prop(parts, name)
 
 
+def procedural_chair(name, height):
+    root = empty(name)
+    wood = material(name + "_wood", (0.42, 0.2, 0.07), 0.75)
+    w, d, leg = height * 0.82, height * 0.76, height * 0.46
+    box((0, 0, leg), (w, d, height * 0.08), wood, root)
+    box((0, d * 0.42, leg + height * 0.25), (w, height * 0.07, height * 0.5), wood, root)
+    for x in (-w * 0.42, w * 0.42):
+        for y in (-d * 0.4, d * 0.4):
+            box((x, y, leg * 0.5), (height * 0.07, height * 0.07, leg), wood, root)
+    return root
+
+
+def procedural_kite(name, height):
+    root = empty(name)
+    w, h = height * 0.38, height * 0.5
+    blue, yellow = material(name + "_blue", (0.03, 0.25, 0.85)), material(name + "_yellow", (0.98, 0.72, 0.04))
+    points = [(0, 0, h), (w, 0, 0), (0, 0, -h), (-w, 0, 0)]
+    mesh_object(name + "_upper", points, [(0, 1, 2)], blue).parent = root
+    mesh_object(name + "_lower", points, [(0, 2, 3)], yellow).parent = root
+    frame = material(name + "_frame", (0.22, 0.12, 0.04))
+    for a, b in zip(points, points[1:] + points[:1]):
+        tube(name + "_edge", a, b, height * 0.012, height * 0.012, frame).parent = root
+    tube(name + "_spine", points[0], points[2], height * 0.009, height * 0.009, frame).parent = root
+    tube(name + "_crossbar", points[3], points[1], height * 0.009, height * 0.009, frame).parent = root
+    return root
+
+
+def procedural_item(name, fallback, height):
+    if fallback == "kite":
+        return procedural_kite(name, height)
+    if fallback == "chair":
+        return procedural_chair(name, height)
+    if fallback == "leaf_blower":
+        root = empty(name)
+        blower_model(name + "_blower").parent = root
+        return root
+    if fallback == "balloon":
+        root = empty(name)
+        colors = material(name + "_balloon", (0.82, 0.03, 0.08), 0.2)
+        o = link(bpy.data.objects.new(name + "_mesh", balloon_mesh(colors)))
+        o.parent, o.scale = root, (height / 0.44,) * 3
+        return root
+    if fallback == "generic_prop":
+        root = empty(name)
+        body = material(name + "_placeholder", (0.12, 0.42, 0.78), 0.55)
+        box((0, 0, 0), (height * 0.72, height * 0.62, height), body, root)
+        ball((0, -height * 0.34, 0), height * 0.2, body, root, 1.2)
+        return root
+    raise SystemExit(f"Unsupported procedural fallback {fallback!r} for {name!r}")
+
+
 def balloon_mesh(mat):
     seg, ring = 18, 12
     pts, faces = [], []
@@ -501,11 +573,21 @@ class Show:
         front = float(near[:, 1].min()) if len(near) else 0.8
         self.item_at = V((0.55, min(max(front + 0.15, -0.2), 2.2), 5.6))
         self.item_name = plan.get("item", "kite")
-        self.item = self.make_item(self.item_name)
+        self.item_rotation = tuple(math.radians(v) for v in plan.get(
+            "item_rotation_degrees", (7, -29, -37) if self.item_name == "kite" else (0, 0, 0)))
+        self.item_tether = plan.get("item_tether", self.item_name in ("kite", "balloon"))
+        self.item = self.make_item(
+            self.item_name, plan.get("item_file"), plan.get("item_fallback", self.item_name),
+            plan.get("item_height", 1.8))
 
-        chair = normalise(flatten(import_glb("chair.glb")), 1.0)
-        self.seat = self.seat_height(chair)
-        self.chair = prop(chair, "chair")
+        chair_path = os.path.join(ASSETS, "chair.glb")
+        if os.path.isfile(chair_path):
+            chair = normalise(flatten(import_glb_file(chair_path)), 1.0)
+            self.seat = self.seat_height(chair)
+            self.chair = prop(chair, "chair")
+        else:
+            self.seat = 0.47
+            self.chair = procedural_chair("chair", 1.0)
         self.ladder = prop(normalise(flatten(import_glb("ladder_metallic_tool.glb")), 1.6, widen=1.4), "ladder")
         self.blower = blower_model("blower")
 
@@ -527,26 +609,21 @@ class Show:
         sc.camera = self.camera
         self.render_settings()
 
-    def make_item(self, name):
-        root = empty("item")
-        if name == "kite":
-            meshes = flatten(import_glb("kite.glb"))
-            for o in list(meshes):
-                if o.data.materials and o.data.materials[0].name.startswith("string"):
-                    meshes.remove(o)
-                    bpy.data.objects.remove(o)
-            body = [o for o in meshes if verts([o])[:, 2].min() > -0.5]
-            p = verts(body)
-            c = (p.min(0) + p.max(0)) / 2
-            normalise(meshes, 2.8, anchor=c)
-            prop(meshes, "kite").parent = root
-        elif name == "chair":
-            prop(normalise(flatten(import_glb("chair.glb")), 0.95), "item_chair").parent = root
-        elif name == "leaf_blower":
-            blower_model("item_blower").parent = root
+    def make_item(self, name, filename, fallback, height):
+        path = os.path.join(ASSETS, filename) if filename else None
+        if path and os.path.isfile(path) and os.path.getsize(path) > 0:
+            meshes = flatten(import_glb_file(path))
+            if fallback == "kite":
+                for o in list(meshes):
+                    if o.data.materials and o.data.materials[0].name.startswith("string"):
+                        meshes.remove(o)
+                        bpy.data.objects.remove(o)
+            if not meshes:
+                raise SystemExit(f"Story item has no usable meshes: {path}")
+            fit_centered(meshes, height)
+            root = prop(meshes, name)
         else:
-            o = link(bpy.data.objects.new("item_balloon", balloon_mesh(material("ib", (0.9, 0.02, 0.02), 0.12))))
-            o.parent, o.scale = root, (2.0,) * 3
+            root = procedural_item(name, fallback, height)
         self.item_string = lines_object("item_string", material("istr", (0.8, 0.8, 0.8), 0.5), 0.006)
         return root
 
@@ -668,12 +745,16 @@ class Show:
         """Where things are, given what has already happened."""
         kite = self.item_at + V((0, 0, math.sin(self.seconds * 1.3) * 0.04))
         self.item.location = kite
-        self.item.rotation_euler = (0.12, -0.5 + math.sin(self.seconds * 1.8) * 0.05, -0.65)
+        self.item.rotation_euler = (
+            self.item_rotation[0],
+            self.item_rotation[1],
+            self.item_rotation[2] + math.sin(self.seconds * 1.8) * 0.05,
+        )
         low = kite + V((0.0, 0.0, -0.45))
         set_lines(self.item_string, [[low, low + V((0.25, -0.15, -0.9)),
                                       low + V((0.18 + math.sin(self.seconds) * 0.08, -0.2, -2.0))]])
         show(self.item, True)
-        if self.item_name not in ("kite", "balloon"):
+        if not self.item_tether:
             set_lines(self.item_string, [])
         self.chair.rotation_euler = (0, 0, 0)
         self.chair.location = V((-3.7, 3.4, 0))

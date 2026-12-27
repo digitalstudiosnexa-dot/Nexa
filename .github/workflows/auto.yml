@@ -1,8 +1,7 @@
 name: Auto video
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "17 5 * * *"   # every day, 8:17 AM Addis Ababa time
+# The daily schedule is handled by Scout-driven video.
 concurrency:
   group: auto-video
 jobs:
