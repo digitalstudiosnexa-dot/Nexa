@@ -1,0 +1,221 @@
+{
+ "mode": "free",
+ "language": "am",
+ "quality": "high",
+ "title": "የበረራ ወንበር",
+ "place": "yard",
+ "mood": "day",
+ "fps": 24,
+ "total": 1560,
+ "items": {
+  "chair": {
+   "file": "chair.glb",
+   "fallback": "chair",
+   "size": 0.95,
+   "rotation": [
+    0,
+    0,
+    0
+   ]
+  },
+  "ladder": {
+   "file": "ladder_metallic_tool.glb",
+   "fallback": "generic_prop",
+   "size": 1.6,
+   "rotation": [
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "beats": [
+  {
+   "action": "discover",
+   "item": "chair",
+   "line": "በግቢህ ውስጥ ወንበር ታገኛለህ።",
+   "english": "You find a chair in your yard.",
+   "start": 0,
+   "frames": 96,
+   "speech": [
+    0.25,
+    2.963
+   ]
+  },
+  {
+   "action": "sit_on",
+   "item": "chair",
+   "line": "ሶፋው ላይ በምቾት ትቀመጣለህ።",
+   "english": "You comfortably sit on the chair.",
+   "start": 96,
+   "frames": 99,
+   "speech": [
+    0.25,
+    3.179
+   ]
+  },
+  {
+   "action": "grows",
+   "item": "chair",
+   "line": "ወንበሩ በድንገት ትልቅ እየሆነ ይሄዳል።",
+   "english": "The chair suddenly grows larger.",
+   "start": 195,
+   "frames": 108,
+   "speech": [
+    0.25,
+    3.248
+   ]
+  },
+  {
+   "action": "stand_on",
+   "item": "chair",
+   "line": "በትልቁ ወንበር ላይ ቆመህ ታውለበለባለህ።",
+   "english": "You stand on the giant chair and wave.",
+   "start": 303,
+   "frames": 108,
+   "speech": [
+    0.25,
+    3.555
+   ]
+  },
+  {
+   "action": "flies_away",
+   "item": "chair",
+   "line": "ወንበሩ ወደ ሰማይ ይበርራል።",
+   "english": "The chair flies up into the sky.",
+   "start": 411,
+   "frames": 108,
+   "speech": [
+    0.25,
+    3.255
+   ]
+  },
+  {
+   "action": "drops_in",
+   "item": "ladder",
+   "line": "ሰልካካ መሰላል ከሰማይ ይወርዳል።",
+   "english": "A ladder drops down from the sky.",
+   "start": 519,
+   "frames": 96,
+   "speech": [
+    0.25,
+    2.886
+   ]
+  },
+  {
+   "action": "inspect",
+   "item": "ladder",
+   "line": "መሰላሉን ቀርበህ በጥንቃቄ ታያለህ።",
+   "english": "You inspect the ladder closely.",
+   "start": 615,
+   "frames": 105,
+   "speech": [
+    0.25,
+    3.406
+   ]
+  },
+  {
+   "action": "push",
+   "item": "ladder",
+   "line": "መሰላሉን በግቢህ ውስጥ ትገፋዋለህ።",
+   "english": "You push the ladder across your yard.",
+   "start": 720,
+   "frames": 108,
+   "speech": [
+    0.25,
+    3.366
+   ]
+  },
+  {
+   "action": "multiply",
+   "item": "ladder",
+   "line": "ብዙ መሰላሎች በዙሪያህ ይበዛሉ።",
+   "english": "Many ladders multiply all around you.",
+   "start": 828,
+   "frames": 108,
+   "speech": [
+    0.25,
+    3.011
+   ]
+  },
+  {
+   "action": "shrug",
+   "item": "ladder",
+   "line": "ትከሻህን ነቅነህ ካሜራውን ታያለህ።",
+   "english": "You shrug at the camera next to it.",
+   "start": 936,
+   "frames": 89,
+   "speech": [
+    0.25,
+    2.746
+   ]
+  },
+  {
+   "action": "drops_in",
+   "item": "chair",
+   "line": "ቀድሞ የነበረው ወንበር ከሰማይ ይወድቃል።",
+   "english": "The previous chair drops from the sky.",
+   "start": 1025,
+   "frames": 103,
+   "speech": [
+    0.25,
+    3.335
+   ]
+  },
+  {
+   "action": "ride",
+   "item": "chair",
+   "line": "ወንበሩ ላይ ተቀምጠህ ትጋልባለህ።",
+   "english": "You ride on the chair as it moves.",
+   "start": 1128,
+   "frames": 120,
+   "speech": [
+    0.25,
+    2.425
+   ]
+  },
+  {
+   "action": "shrinks",
+   "item": "chair",
+   "line": "ወንበሩ ትንሽ እስከሚሆን ድረስ ይቀንሳል።",
+   "english": "The chair shrinks until it is tiny.",
+   "start": 1248,
+   "frames": 103,
+   "speech": [
+    0.25,
+    3.328
+   ]
+  },
+  {
+   "action": "celebrate",
+   "item": "chair",
+   "line": "በተአምሩ ተደስተህ ዘሎህ ትደሰታለህ።",
+   "english": "You jump for joy next to the item.",
+   "start": 1351,
+   "frames": 108,
+   "speech": [
+    0.25,
+    3.542
+   ]
+  },
+  {
+   "action": "run_off",
+   "item": "chair",
+   "line": "እቃውን ጥለህ ፈጣን እርምጃ ትሸሻለህ።",
+   "english": "You run away and leave the item behind.",
+   "start": 1459,
+   "frames": 101,
+   "speech": [
+    0.25,
+    3.27
+   ]
+  }
+ ],
+ "wishlist": [
+  "magic table",
+  "flying shoes"
+ ],
+ "credits": [],
+ "uncredited": [],
+ "history": "የበረራ ወንበር | main=chair | opens=discover"
+}

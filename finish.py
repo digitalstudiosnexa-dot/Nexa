@@ -55,6 +55,9 @@ Style: C,Anton,128,&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,0,0,0,0,100,100,1
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
+    if plan.get("language") == "am":            # Anton has no Ethiopic letters
+        head = head.replace("Style: C,Anton,128,", "Style: C,Noto Sans Ethiopic,104,").replace(
+            "&H80000000,0,0,0,0,", "&H80000000,-1,0,0,0,")
     events = []
     for beat in plan["beats"]:
         base = beat["start"] / plan["fps"]
@@ -81,7 +84,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         f.write(head + "\n".join(events) + "\n")
 
 
-def credits():
+def credits(extra=()):
     lines = []
     with open("assets/credits.txt", encoding="utf-8") as f:
         for line in f:
@@ -89,6 +92,7 @@ def credits():
                 continue
             m = re.match(r'[^:]+: "(.+)" by (.+?)(?: \(http[^)]*\))?, CC-BY.*, (http\S+)', line)
             lines.append(f'"{m[1]}" by {m[2]}: {m[3]}' if m else line.strip())
+    lines += extra
     return ("3D models, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), "
             "resized and edited:\n" + "\n".join(lines))
 
@@ -118,13 +122,17 @@ def main():
 
     telegram("sendVideo", {"caption": plan["title"], "supports_streaming": "true",
                            "width": "1080", "height": "1920"}, {"video": "final.mp4"})
-    telegram("sendMessage", {"text": "Paste into the post description:\n\n" + credits()[:3900]})
+    telegram("sendMessage", {"text": "Paste into the post description:\n\n" + credits(plan.get("credits", []))[:3900]})
+    if plan.get("uncredited"):
+        telegram("sendMessage", {"text": "Before posting, find the creator of these models and credit them: "
+                                 + ", ".join(plan["uncredited"])})
     if plan.get("wishlist"):
         links = "\n".join(
             f"• {w}: https://sketchfab.com/search?type=models&features=downloadable&licenses={CC0_BY}"
             f"&q={urllib.parse.quote(w)}" for w in plan["wishlist"])
         telegram("sendMessage", {"text": "New models would help the next stories:\n" + links +
-                                 "\n\nDownload as GLB, upload to assets/ and add a line to credits.txt."})
+                                 "\n\nDownload as GLB and upload to assets/. A file uploaded before 10:00 AM Addis "
+                                 "can be used in that day's video. New files are used automatically."})
 
 
 if __name__ == "__main__":

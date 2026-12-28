@@ -13,8 +13,8 @@ import urllib.request
 
 import numpy as np
 import soundfile as sf
-from kokoro_onnx import Kokoro
 
+import freeplay
 from story import ACTIONS, SHOWCASE
 
 VOICE = "af_heart"     # try "am_michael" for a male voice
@@ -173,7 +173,89 @@ def ask_gemini(key):
     sys.exit("Gemini could not write a usable story. Check the GEMINI_API_KEY secret.")
 
 
+def speak(lines, shortest):
+    """Voice every line; returns beat timings and the sound track."""
+    from kokoro_onnx import Kokoro
+    tts = Kokoro("kokoro-v1.0.onnx", "voices-v1.0.bin")
+    clips = []
+    for line in lines:
+        samples, rate = tts.create(line, voice=VOICE, speed=1.0, lang="en-us")
+        clips.append(samples)
+    return lay_out(lines, clips, rate, shortest)
+
+
+def lay_out(lines, clips, rate, shortest):
+    """Give every line its scene length and write voice.wav."""
+    beats, audio, start = [], [], 0
+    for line, seconds, samples in zip(lines, shortest, clips):
+        frames = round(max(seconds, len(samples) / rate + 1.2) * FPS)
+        block = np.zeros(frames * rate // FPS, dtype=np.float32)
+        lead = int(0.25 * rate)
+        piece = samples[: len(block) - lead]
+        block[lead:lead + len(piece)] = piece
+        audio.append(block)
+        beats.append({"line": line, "start": start, "frames": frames,
+                      "speech": [0.25, round(0.25 + len(piece) / rate, 3)]})
+        start += frames
+    sf.write("voice.wav", np.concatenate(audio), rate)
+    return beats, start
+
+
+def make_free():
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not key:
+        sys.exit("The GEMINI_API_KEY secret is missing.")
+    items = freeplay.load_items()
+    story = freeplay.write_story(key, items)
+    beats, total = speak([b[2] for b in story["beats"]], [freeplay.MOVES[b[0]][1] for b in story["beats"]])
+    for beat, (move, item_id, _) in zip(beats, story["beats"]):
+        beat.update(action=move, item=item_id)
+    credits, unknown = freeplay.credit_lines(story["sizes"], items)
+    plan = {
+        "mode": "free", "title": story["title"], "place": story["place"], "mood": story["mood"],
+        "items": {i: {"file": items[i]["file"], "fallback": items[i]["fallback"], "size": size,
+                      "rotation": items[i]["rotation"]} for i, size in story["sizes"].items()},
+        "fps": FPS, "total": total, "beats": beats, "wishlist": story["wishlist"],
+        "credits": credits, "uncredited": unknown,
+    }
+    with open("plan.json", "w") as f:
+        json.dump(plan, f, indent=1)
+    with open(HISTORY, "a") as f:
+        f.write(freeplay.history_line(story) + "\n")
+    print(f"{plan['title']}: {len(beats)} scenes, {total / FPS:.1f} s, {story['place']}, {story['mood']}")
+
+
+def make_approved(folder="approved"):
+    """The story and voice that were reviewed on Telegram, unchanged."""
+    path = os.path.join(folder, "story.json")
+    if not os.path.exists(path):
+        sys.exit("No saved story. Run the workflow with make=story first.")
+    with open(path, encoding="utf-8") as f:
+        plan = json.load(f)
+    if not plan.get("total"):
+        sys.exit("The saved story has no voice. Run make=story again.")
+    audio, rate = sf.read(os.path.join(folder, "voice.flac"), dtype="int16")
+    sf.write("voice.wav", audio, rate)
+    if os.path.isfile("assets/new_man.glb"):
+        info = freeplay.glb_info("assets/new_man.glb")
+        if info.get("author"):
+            plan["credits"].append(f'"{info.get("title", "Character")}" by {info["author"]}, '
+                                   f'{info.get("license", "")}: {info.get("source", "")}')
+        else:
+            plan["uncredited"].append("new_man.glb")
+    with open("plan.json", "w") as f:
+        json.dump(plan, f, indent=1)
+    if os.environ.get("MAKE") == "video":
+        with open(HISTORY, "a") as f:
+            f.write(plan["history"] + "\n")
+    print(f"Approved story: {plan['title']}, {plan['total'] / FPS:.1f} s")
+
+
 def main():
+    if os.environ.get("STORY") == "approved":
+        return make_approved()
+    if os.environ.get("STORY") == "free":
+        return make_free()
     if os.environ.get("STORY", "showcase") == "daily":
         key = os.environ.get("GEMINI_API_KEY", "").strip()
         if not key:
@@ -188,6 +270,7 @@ def main():
         sys.exit(f"Story item {story['item']!r} is not configured in {CATALOG}.")
     item = items[story["item"]]
 
+    from kokoro_onnx import Kokoro
     tts = Kokoro("kokoro-v1.0.onnx", "voices-v1.0.bin")
     speech, rate = [], 24000
     for action, line in story["beats"]:

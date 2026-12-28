@@ -524,6 +524,12 @@ def cluster_offsets(count=101):
 
 
 def load_man():
+    new = os.path.join(ASSETS, "new_man.glb")        # an uploaded, already rigged character
+    if os.path.isfile(new):
+        objs = import_glb_file(new)
+        if not any(o.type == "ARMATURE" for o in objs):
+            raise SystemExit("assets/new_man.glb has no skeleton. Upload a rigged character.")
+        return actor.Actor(objs)
     path = glob.glob(os.path.join(ASSETS, "man_in_white*.glb"))
     if not path:
         raise SystemExit(f"Missing file: {ASSETS}/man_in_white_t-shirt_and_jeans_walking.glb")
@@ -564,8 +570,18 @@ class Show:
         for k in range(3):
             instance(fence, V((-4.75, -0.9 + k * 2.45, 0)), 0.0)
 
-        build_town(house, copies, car_variants())
+        self.cars = car_variants()
+        build_town(house, copies, self.cars)
 
+        self.build_cast()
+        self.camera = link(bpy.data.objects.new("cam", bpy.data.cameras.new("cam")))
+        self.camera.data.sensor_fit, self.camera.data.sensor_height = "VERTICAL", 36
+        sc.camera = self.camera
+        self.render_settings()
+
+    def build_cast(self):
+        """Props for the tree story. free_scene.FreeShow replaces this."""
+        plan = self.plan
         # the item stuck in the tree
         bpy.context.view_layer.update()
         leaves = verts(list(self.tree.children))
@@ -603,11 +619,6 @@ class Show:
                             material(f"s{i}", colors[i % 5], 0.3, emit=0.2))
             self.shards.append(o)
         self.air = lines_object("air", material("air", (0.9, 0.93, 1.0), 0.4, emit=0.6), 0.006)
-
-        self.camera = link(bpy.data.objects.new("cam", bpy.data.cameras.new("cam")))
-        self.camera.data.sensor_fit, self.camera.data.sensor_height = "VERTICAL", 36
-        sc.camera = self.camera
-        self.render_settings()
 
     def make_item(self, name, filename, fallback, height):
         path = os.path.join(ASSETS, filename) if filename else None
@@ -981,7 +992,11 @@ def main():
     os.makedirs(out, exist_ok=True)
 
     started = time.time()
-    stage = Show(plan)
+    if plan.get("mode") == "free":
+        from free_scene import FreeShow
+        stage = FreeShow(plan)
+    else:
+        stage = Show(plan)
     print(f"World built in {time.time() - started:.0f} s", flush=True)
 
     if args.stills:
