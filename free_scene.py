@@ -7,6 +7,7 @@ from mathutils import Matrix, Vector
 
 import choreo
 import scene_assets as base
+import cartoon_characters
 from actor import POSES, mix, pose, walk_pose
 
 V = Vector
@@ -26,6 +27,8 @@ class FreeShow(base.Show):
         plan = self.plan
         self.origin, self.turn = STAGES[plan["place"]]
         self.to_world = Matrix.Translation(self.origin) @ Matrix.Rotation(self.turn, 4, "Z")
+        self.girl = cartoon_characters.load_girl()
+        self.girl.apply(self.to_world @ V((2.2, 0.45, 0)), self.turn)
         color, energy, sky, exposure = LIGHT[plan["mood"]]
         sun = bpy.data.objects["sun"].data
         sun.color, sun.energy = color, energy

@@ -20,6 +20,7 @@ from mathutils import Matrix, Quaternion, Vector
 
 import actor
 import rig
+import cartoon_characters
 from actor import POSES, climb_pose, flail_pose, mix
 
 V = Vector
@@ -524,18 +525,8 @@ def cluster_offsets(count=101):
 
 
 def load_man():
-    new = os.path.join(ASSETS, "new_man.glb")        # an uploaded, already rigged character
-    if os.path.isfile(new):
-        objs = import_glb_file(new)
-        if not any(o.type == "ARMATURE" for o in objs):
-            raise SystemExit("assets/new_man.glb has no skeleton. Upload a rigged character.")
-        return actor.Actor(objs)
-    path = glob.glob(os.path.join(ASSETS, "man_in_white*.glb"))
-    if not path:
-        raise SystemExit(f"Missing file: {ASSETS}/man_in_white_t-shirt_and_jeans_walking.glb")
-    arm = rig.load_man(path[0])
-    bpy.context.view_layer.update()
-    return actor.Actor([arm, *arm.children])
+    """Load the supplied flat boy character as the main story actor."""
+    return cartoon_characters.load_boy()
 
 
 # ------------------------------------------------------------------ the show
@@ -549,6 +540,8 @@ class Show:
         build_ground()
         build_tufts()
         self.man = load_man()
+        self.girl = cartoon_characters.load_girl()
+        self.girl.apply(V((2.2, 0.45, 0)), FRONT)
 
         house = collection(normalise(flatten(import_glb("farm_house.glb")), 8.0), "house")
         instance(house, V((-9.5, 8.5, 0)), 0.0)
