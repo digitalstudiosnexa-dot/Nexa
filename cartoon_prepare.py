@@ -39,7 +39,8 @@ Only these things can be drawn. Do not mention anything else happening on screen
 - speakers: man, woman, plant
 - actions for the man and woman: {people}
 - actions for the plant: {plant}
-- A man or woman line may add "prop", one thing they hold up: {props}
+- A man or woman line may add "prop", one thing they hold up,
+  only with these actions: talk, proud, point, laugh, shocked, shrug, sad. Props: {props}
 - 3 to 6 lines. A person speaks first. The plant says the last line.
 - Every line and the title are in Ethiopic script, with no Latin letters.
 Earlier skits, do something different: {history}

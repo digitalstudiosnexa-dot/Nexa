@@ -32,6 +32,16 @@ class SkitRules(unittest.TestCase):
         self.broken(lambda s: s["beats"].insert(2, {"speaker": "plant", "action": "grow", "line": "እሺ።"}))
 
 
+class Props(unittest.TestCase):
+    def test_held_items_go_with_simple_actions_only(self):
+        story = copy.deepcopy(SAMPLE)
+        story["beats"][0]["prop"] = next(iter(PROPS))
+        self.assertIn("prop", check(story)["beats"][0])
+        story["beats"][0]["action"] = next(iter(ACTIONS))
+        with self.assertRaises(ValueError):
+            check(story)
+
+
 class FakePen:
     """Accepts every drawing call, so assets can be tried without Pillow."""
 

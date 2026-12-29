@@ -53,6 +53,8 @@ def check(story):
         if prop:
             if speaker not in PEOPLE or prop not in PROPS:
                 raise ValueError(f"{speaker} cannot hold {prop!r}")
+            if action in ACTIONS:                            # gestures need both hands
+                raise ValueError(f"no prop with the gesture {action!r}")
             clean["prop"] = prop
         beats.append(clean)
     if not 3 <= len(beats) <= 6:
