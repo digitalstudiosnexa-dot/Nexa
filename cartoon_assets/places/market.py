@@ -1,5 +1,6 @@
 from ..common import GREEN, RED, WHITE, WOOD, YELLOW, cloud, sky
 
+OUTDOOR = True
 DESCRIPTION = "an open market with stalls of vegetables"
 
 

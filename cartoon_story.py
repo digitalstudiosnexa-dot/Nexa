@@ -1,10 +1,12 @@
 """What the cartoon can show. cartoon_render.py draws exactly these."""
 import re
 
-from cartoon_assets import ACTIONS, PLACES, PLANT, PROPS
+from cartoon_assets import ACTIONS, CHARACTERS, EFFECTS, PLACES, PLANT, PROPS, VEHICLES
 
 SETTINGS = tuple(PLACES)
 PEOPLE = ("man", "woman")
+GUEST_ACTIONS = ("talk", "jump", "shocked")
+OUTDOOR = tuple(n for n, place in PLACES.items() if getattr(place, "OUTDOOR", False))
 PEOPLE_ACTIONS = ("talk", "proud", "point", "laugh", "shocked", "shrug", "sad", *ACTIONS)
 PLANT_ACTIONS = {
     "talk": "the plant opens its eyes and speaks",
@@ -29,7 +31,7 @@ def check(story):
     """Return a clean copy of the skit, or raise ValueError saying what to fix."""
     if story.get("setting") not in SETTINGS:
         raise ValueError(f"setting must be one of {SETTINGS}")
-    beats, grown = [], False
+    beats, grown, guests = [], False, set()
     for beat in story["beats"]:
         speaker, action = beat.get("speaker"), beat.get("action")
         line = " ".join(str(beat.get("line", "")).split())
@@ -37,6 +39,9 @@ def check(story):
             allowed = PEOPLE_ACTIONS
         elif speaker == "plant":
             allowed = tuple(PLANT_ACTIONS)
+        elif speaker in CHARACTERS:
+            allowed = GUEST_ACTIONS
+            guests.add(speaker)
         else:
             raise ValueError(f"unknown speaker {speaker!r}")
         if action not in allowed:
@@ -56,9 +61,23 @@ def check(story):
             if action in ACTIONS:                            # gestures need both hands
                 raise ValueError(f"no prop with the gesture {action!r}")
             clean["prop"] = prop
+        vehicle, effect = beat.get("vehicle"), beat.get("effect")
+        outdoors = story["setting"] in OUTDOOR
+        if vehicle:
+            if vehicle not in VEHICLES or not outdoors or action == "leave":
+                raise ValueError(f"{vehicle!r} can only drive past in: {', '.join(OUTDOOR)}")
+            clean["vehicle"] = vehicle
+        if effect:
+            if effect not in EFFECTS:
+                raise ValueError(f"unknown effect {effect!r}")
+            if getattr(EFFECTS[effect], "OUTDOOR_ONLY", False) and not outdoors:
+                raise ValueError(f"{effect} only happens outdoors")
+            clean["effect"] = effect
         beats.append(clean)
     if not 3 <= len(beats) <= 6:
         raise ValueError(f"need 3 to 6 lines, got {len(beats)}")
+    if len(guests) > 1:
+        raise ValueError("only one guest character per skit")
     if beats[0]["speaker"] == "plant":
         raise ValueError("a person must speak first")
     if beats[-1]["speaker"] != "plant":

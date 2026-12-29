@@ -1,5 +1,6 @@
 from ..common import WHITE
 
+OUTDOOR = True
 DESCRIPTION = "a green park under a blue sky"
 
 

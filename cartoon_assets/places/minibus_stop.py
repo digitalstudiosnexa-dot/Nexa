@@ -1,5 +1,6 @@
 from ..common import BLUE, INK, METAL, WHITE, YELLOW, cloud, sky
 
+OUTDOOR = True
 DESCRIPTION = "a taxi stop with a blue and white minibus"
 
 

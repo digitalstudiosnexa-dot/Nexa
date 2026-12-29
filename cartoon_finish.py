@@ -53,7 +53,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         for i, group in enumerate(groups):
             end = at + (last - first) * len(" ".join(group)) / total
             hold = end + (0.35 if i == len(groups) - 1 else 0)
-            text = r"{\pos(540,1570)\c" + COLOURS[beat["speaker"]] + "&}" + two_lines(group)
+            text = r"{\pos(540,1570)\c" + COLOURS.get(beat["speaker"], "&H00FFD278") + "&}" + two_lines(group)
             events.append(f"Dialogue: 0,{stamp(at)},{stamp(hold)},C,,0,0,0,,{text}")
             at = end
     with open(path, "w", encoding="utf-8") as f:

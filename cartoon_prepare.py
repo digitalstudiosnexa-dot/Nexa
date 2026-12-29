@@ -15,8 +15,8 @@ import wave
 
 import numpy as np
 
-from cartoon_assets import ACTIONS, PLACES, PROPS
-from cartoon_story import PEOPLE_ACTIONS, PLANT_ACTIONS, SETTINGS, check
+from cartoon_assets import ACTIONS, CHARACTERS, EFFECTS, PLACES, PROPS, VEHICLES
+from cartoon_story import OUTDOOR, PEOPLE_ACTIONS, PLANT_ACTIONS, SETTINGS, check
 
 FPS = 24
 RATE = 24000
@@ -36,11 +36,14 @@ CONTRACT = """
 Only these things can be drawn. Do not mention anything else happening on screen.
 - setting, one of:
 {settings}
-- speakers: man, woman, plant
+- speakers: man, woman, plant, and at most ONE guest if it helps the story
+- guests (actions: talk, jump, shocked): {guests}
 - actions for the man and woman: {people}
 - actions for the plant: {plant}
 - A man or woman line may add "prop", one thing they hold up,
   only with these actions: talk, proud, point, laugh, shocked, shrug, sad. Props: {props}
+- Any line may add "effect": {effects}
+- In an outdoor setting ({outdoor}) a line may add "vehicle", which drives past: {vehicles}
 - 3 to 6 lines. A person speaks first. The plant says the last line.
 - Every line and the title are in Ethiopic script, with no Latin letters.
 Earlier skits, do something different: {history}
@@ -61,7 +64,12 @@ def build_prompt(problem=""):
     skill = read(SKILL)
     if not skill:
         sys.exit(f"{SKILL} is missing or empty.")
+    def listing(assets, note=lambda a: ""):
+        return "; ".join(f"{n} ({a.DESCRIPTION}{note(a)})" for n, a in assets.items()) or "(none)"
+
     return skill + "\n" + CONTRACT.format(
+        guests=listing(CHARACTERS), vehicles=listing(VEHICLES), outdoor=", ".join(OUTDOOR),
+        effects=listing(EFFECTS, lambda a: ", outdoors only" if getattr(a, "OUTDOOR_ONLY", False) else ""),
         settings="\n".join(f"  {name}: {PLACES[name].DESCRIPTION}" for name in SETTINGS),
         people=", ".join(f"{a} ({ACTIONS[a].DESCRIPTION})" if a in ACTIONS else a for a in PEOPLE_ACTIONS),
         props="; ".join(f"{name} ({asset.DESCRIPTION})" for name, asset in PROPS.items()) or "(none)",
@@ -96,7 +104,7 @@ def write_story(key, ask=gemini, wait=30):
 
 def say(key, speaker, line, ask=gemini):
     """One Amharic line as samples from -1 to 1. Waits and retries at the free limit."""
-    voice, manner = VOICES[speaker]
+    voice, manner = VOICES[speaker] if speaker in VOICES else CHARACTERS[speaker].VOICE
     body = {"contents": [{"parts": [{"text": f"Say in Amharic, {manner}: {line}"}]}],
             "generationConfig": {"responseModalities": ["AUDIO"], "speechConfig": {
                 "voiceConfig": {"prebuiltVoiceConfig": {"voiceName": voice}}}}}

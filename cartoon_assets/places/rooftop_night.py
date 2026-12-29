@@ -1,5 +1,6 @@
 from ..common import INK, YELLOW, star
 
+OUTDOOR = True
 DESCRIPTION = "a rooftop at night with stars and city lights"
 
 

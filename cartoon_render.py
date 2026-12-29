@@ -9,7 +9,7 @@ import os
 
 from PIL import Image, ImageDraw
 
-from cartoon_assets import ACTIONS, PLACES, PLANT, PROPS
+from cartoon_assets import ACTIONS, CHARACTERS, EFFECTS, PLACES, PLANT, PROPS, VEHICLES
 
 W, H, SS = 1080, 1920, 2
 INK = (24, 20, 28)
@@ -246,6 +246,9 @@ def stool(p):
 # ---------------- staging ----------------
 
 WIDE = (540, 1010, 1.0)
+GUEST_X = 1150
+GUEST_WIDE = (690, 1040, 0.76)                               # room for a fourth character
+GUEST_CLOSE = (GUEST_X - 40, 1010, 1.75)
 CLOSE = {"man": (MAN_X + 70, 930, 1.62), "woman": (WOMAN_X - 70, 930, 1.62), "plant": (540, 1020, 2.05)}
 
 
@@ -270,16 +273,24 @@ def draw(plan, index, tb):
     grown = [i for i, b in enumerate(heard) if b["action"] == "grow"]
     leaving = action == "leave"
 
+    guest = next((b["speaker"] for b in heard if b["speaker"] in CHARACTERS), None)
+    wide = GUEST_WIDE if guest else WIDE
+    vehicle = beat.get("vehicle")
+
     size = 1.0
     if grown:
         size = 1.0 + 0.4 * (smooth(tb / 0.9) if grown[0] == index else 1.0)
 
     if leaving:
-        cam = (540, 1070, 1.12)
+        cam = wide if guest else (540, 1070, 1.12)
         if tb > beat["frames"] / plan["fps"] - 1.5:          # their faces say it all
-            cam = WIDE
+            cam = wide
+    elif vehicle:                                            # wide, to watch it pass
+        cam = wide
     elif action == "grow":
-        cam = (540, 940, 1.25)
+        cam = wide if guest else (540, 940, 1.25)
+    elif speaker in CHARACTERS:
+        cam = (GUEST_CLOSE[0], GUEST_CLOSE[1], GUEST_CLOSE[2] * (1 + 0.012 * tb))
     else:
         cx, cy, z = CLOSE[speaker]
         if speaker == "plant" and size > 1:
@@ -290,6 +301,10 @@ def draw(plan, index, tb):
     p = Pen(cam)
     PLACES[plan["setting"]].draw(p)
     t = beat["start"] / plan["fps"] + tb
+    if vehicle:
+        u = min(1.0, tb / min(3.2, beat["frames"] / plan["fps"]))
+        drive = VEHICLES[vehicle]
+        drive.draw(p, -520 + 2200 * u, 420 if getattr(drive, "SKY", False) else 1245, t)
     for who in ("man", "woman"):
         look = 1 if who == "man" else -1
         if leaving:
@@ -313,6 +328,17 @@ def draw(plan, index, tb):
               size=size, shut=getattr(custom, "EYES_SHUT", False))
         if hasattr(custom, "extra"):
             custom.extra(p, x, base, tb, size)
+    if guest:
+        first = next(i for i, b in enumerate(plan["beats"]) if b["speaker"] == guest)
+        enter = smooth(tb / 0.5) if first == index else 1.0  # slides in at the first line
+        x = GUEST_X + 560 * (1 - enter)
+        talking = speaker == guest
+        mood = "shocked" if leaving or action == "shocked" or (action == "grow") else "normal"
+        hop = 70 * abs(math.sin(tb * 7)) if talking and action == "jump" else 0
+        p.oval(x, FLOOR + 14, 140, 26, (92, 70, 66), 0)
+        CHARACTERS[guest].draw(p, x, FLOOR - hop, mouth if talking else 0, mood, t)
+    if beat.get("effect"):
+        EFFECTS[beat["effect"]].draw(p, tb)
     return p.frame()
 
 

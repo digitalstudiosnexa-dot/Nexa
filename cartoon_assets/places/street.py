@@ -1,5 +1,6 @@
 from ..common import INK, WHITE, YELLOW, cloud, sky
 
+OUTDOOR = True
 DESCRIPTION = "a city street with buildings and a road"
 
 

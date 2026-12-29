@@ -1,5 +1,6 @@
 from ..common import DARK_WOOD, GREEN, WHITE, WOOD, cloud, sky
 
+OUTDOOR = True
 DESCRIPTION = "a countryside farm with a round thatched house"
 
 
