@@ -52,3 +52,49 @@ Needs new code for: walk to, carry, push, ride, falls on him, sit on
 
 Status: cannot be made yet.
 
+## The Autumn Blow
+
+IDEA for Wed 30 Dec: The Autumn Blow
+Niche: Weather & Nature
+Why: Capitalizing on regional weather search trends, a relatable yard scenario features seasonal wind elements.
+
+1. You find a leaf blower in your yard with a house and a fence.
+2. So you pick the leaf blower up and walk away with it.
+3. But the leaf blower grows giant while you stare up.
+4. So you climb on top of the leaf blower and wave.
+5. But the leaf blower spins wildly by itself and you back away.
+6. So you push the leaf blower across the ground.
+7. But lots of copies of the leaf blower fall from the sky.
+8. So many copies of the leaf blower pop up all around him.
+9. But the leaf blower drops on you and knocks you flat.
+10. So you crouch and look closely at the leaf blower.
+11. But the leaf blower floats into the sky while you jump for it.
+12. So you shrug at the camera next to the leaf blower.
+13. But the leaf blower slides away by itself and you run after it.
+14. So you run away and leave the leaf blower behind.
+
+Nothing to upload: it uses models you already have.
+
+## The Sunday Seat
+
+IDEA for Thu 31 Dec: The Sunday Seat
+Niche: Weekend Relaxation
+Why: Tapping into casual lifestyle trends, this backyard chain delivers quick, predictable physical comedy.
+
+1. You find a chair in an open grass field.
+2. So you walk up to the chair and stop in surprise.
+3. But the chair drops on you and knocks you flat.
+4. So you sit down on the chair.
+5. But the chair shrinks until it is tiny.
+6. So you crouch and look closely at the chair.
+7. But the chair grows giant while you stare up.
+8. So you climb on top of the chair and wave.
+9. But the chair floats into the sky while you jump for it.
+10. So you jump for joy next to the chair.
+11. But lots of copies of the chair fall from the sky.
+12. So many copies of the chair pop up all around him.
+13. But the chair spins wildly by itself and you back away.
+14. So you run away and leave the chair behind.
+
+Nothing to upload: it uses models you already have.
+
