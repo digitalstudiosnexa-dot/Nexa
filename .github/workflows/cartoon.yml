@@ -1,0 +1,150 @@
+name: Cartoon
+on:
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: Send still pictures only (no voice, no video)
+        type: boolean
+        default: true
+  schedule:
+    - cron: "17 7 * * *"   # 07:17 UTC, 10:17 in Addis Ababa
+
+concurrency:
+  group: cartoon
+
+env:
+  PREVIEW: ${{ github.event_name == 'workflow_dispatch' && inputs.preview }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      shards: ${{ steps.split.outputs.shards }}
+      count: ${{ steps.split.outputs.count }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Check secrets
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          for name in GEMINI_API_KEY TOKEN CHAT; do
+            [ -n "${!name}" ] || { echo "::error::Secret for $name is missing"; exit 1; }
+          done
+      - name: Test the skit rules
+        run: |
+          pip install -q numpy
+          python -m unittest tests/test_cartoon.py
+      - name: Write the skit and voices
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python cartoon_prepare.py
+      - name: Split the work
+        id: split
+        run: |
+          n=4; if [ "$PREVIEW" = true ]; then n=1; fi
+          echo "count=$n" >> "$GITHUB_OUTPUT"
+          echo "shards=[$(seq -s, 0 $((n - 1)))]" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: plan
+          path: |
+            plan.json
+            voice.wav
+          retention-days: 3
+
+  render:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - uses: actions/download-artifact@v8
+        with:
+          name: plan
+      - name: Draw the frames
+        env:
+          COUNT: ${{ needs.plan.outputs.count }}
+        run: |
+          pip install -q pillow
+          extra=""; if [ "$PREVIEW" = true ]; then extra="--stills"; fi
+          python cartoon_render.py --shard ${{ matrix.shard }} --shards "$COUNT" --out out $extra
+      - uses: actions/upload-artifact@v7
+        with:
+          name: frames-${{ matrix.shard }}
+          path: out
+          retention-days: 1
+
+  join:
+    needs: [plan, render]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - uses: actions/download-artifact@v8
+        with:
+          name: plan
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: frames-*
+          merge-multiple: true
+          path: out
+      - name: Install ffmpeg and Amharic font
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ffmpeg fonts-noto-core
+      - name: Add captions and voice, send to Telegram
+        env:
+          TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python3 cartoon_finish.py
+      - name: Remember the skit
+        if: env.PREVIEW != 'true'
+        run: |
+          git config user.name "video-bot"
+          git config user.email "video-bot@users.noreply.github.com"
+          git add cartoon_history.txt
+          git diff --cached --quiet && exit 0
+          git commit -m "Add cartoon skit to history"
+          git pull --rebase
+          git push
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: result
+          path: |
+            final.mp4
+            sheet.jpg
+          if-no-files-found: ignore
+          retention-days: 7
+
+  notify:
+    needs: [plan, render, join]
+    if: failure()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Tell me it failed
+        env:
+          TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT: ${{ secrets.TELEGRAM_CHAT_ID }}
+          LINK: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          curl -sS -o /dev/null --form-string chat_id="$CHAT" --form-string text="Cartoon run failed: $LINK" \
+            "https://api.telegram.org/bot$TOKEN/sendMessage"
