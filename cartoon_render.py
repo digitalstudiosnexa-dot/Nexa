@@ -42,7 +42,8 @@ class Pen:
             self.d.ellipse((x - w / 2, y - w / 2, x + w / 2, y + w / 2), fill=color)
 
     def poly(self, pts, fill, edge=9):
-        self.d.polygon([self.pt(p) for p in pts], fill=fill)
+        if fill is not None:
+            self.d.polygon([self.pt(p) for p in pts], fill=fill)
         if edge:
             self.line(list(pts) + [pts[0], pts[1]], edge)
 
