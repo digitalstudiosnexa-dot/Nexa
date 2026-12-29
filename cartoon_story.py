@@ -1,14 +1,17 @@
 """What the cartoon can show. cartoon_render.py draws exactly these."""
 import re
 
-SETTINGS = ("living_room", "park", "kitchen")
+from cartoon_assets import ACTIONS, PLACES, PLANT, PROPS
+
+SETTINGS = tuple(PLACES)
 PEOPLE = ("man", "woman")
-PEOPLE_ACTIONS = ("talk", "proud", "point", "laugh", "shocked", "shrug", "sad")
+PEOPLE_ACTIONS = ("talk", "proud", "point", "laugh", "shocked", "shrug", "sad", *ACTIONS)
 PLANT_ACTIONS = {
     "talk": "the plant opens its eyes and speaks",
     "jump": "the plant hops on its stool while speaking",
     "grow": "the plant grows much bigger and stays big",
     "leave": "the plant grows legs, takes a suitcase and walks out (last line only)",
+    **{name: asset.DESCRIPTION for name, asset in PLANT.items()},
 }
 
 SAMPLE = {
@@ -45,7 +48,13 @@ def check(story):
         if action == "leave" and grown:
             raise ValueError("a grown plant cannot leave")
         grown = grown or action == "grow"
-        beats.append({"speaker": speaker, "action": action, "line": line})
+        clean = {"speaker": speaker, "action": action, "line": line}
+        prop = beat.get("prop")
+        if prop:
+            if speaker not in PEOPLE or prop not in PROPS:
+                raise ValueError(f"{speaker} cannot hold {prop!r}")
+            clean["prop"] = prop
+        beats.append(clean)
     if not 3 <= len(beats) <= 6:
         raise ValueError(f"need 3 to 6 lines, got {len(beats)}")
     if beats[0]["speaker"] == "plant":

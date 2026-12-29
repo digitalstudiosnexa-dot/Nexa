@@ -9,6 +9,8 @@ import os
 
 from PIL import Image, ImageDraw
 
+from cartoon_assets import ACTIONS, PLACES, PLANT, PROPS
+
 W, H, SS = 1080, 1920, 2
 INK = (24, 20, 28)
 WHITE = (255, 255, 255)
@@ -70,63 +72,15 @@ class Pen:
         return self.im.resize((W, H), Image.LANCZOS)
 
 
-# ---------------- places ----------------
-
-def living_room(p):
-    p.box(-600, -600, 1700, 1250, (242, 190, 134), 0, 0)
-    for x in range(-560, 1700, 170):
-        p.line([(x, -600), (x, 1250)], 22, (235, 177, 119))
-    p.box(-600, 1250, 1700, 2500, (156, 96, 67), 0, 0)
-    p.line([(-600, 1250), (1700, 1250)], 14)
-    for y in (1370, 1530, 1730):
-        p.line([(-600, y), (1700, y)], 6, (131, 78, 55))
-    p.box(330, 420, 750, 790, (139, 205, 240), 24)
-    p.oval(450, 560, 70, 38, WHITE, 0)
-    p.oval(505, 545, 55, 42, WHITE, 0)
-    p.line([(540, 420), (540, 790)], 14)
-    p.line([(330, 605), (750, 605)], 14)
-    p.box(300, 790, 780, 835, (250, 240, 221), 14)
-    p.oval(540, 1520, 430, 120, (88, 146, 156))
-    p.oval(540, 1520, 330, 85, (112, 170, 178), 0)
-
-
-def park(p):
-    p.box(-600, -600, 1700, 1150, (116, 195, 244), 0, 0)
-    for x, y in ((170, 430), (820, 300), (1120, 640)):
-        for dx, dy, r in ((-90, 10, 70), (0, -35, 100), (95, 5, 75)):
-            p.oval(x + dx, y + dy, r, r * 0.75, WHITE, 0)
-    p.oval(140, 1270, 620, 290, (133, 190, 96))
-    p.oval(980, 1280, 640, 250, (148, 204, 102))
-    p.box(-600, 1210, 1700, 2500, (107, 172, 79), 0, 0)
-    for i in range(40):
-        x, y = -400 + (i * 397) % 1900, 1260 + (i * 173) % 640
-        p.line([(x, y), (x + 12, y - 26), (x + 22, y)], 7, (73, 134, 58))
-
-
-def kitchen(p):
-    p.box(-600, -600, 1700, 1250, (178, 224, 210), 0, 0)
-    for x in range(-600, 1700, 130):
-        p.line([(x, -600), (x, 950)], 5, (150, 201, 187))
-    for y in range(-600, 960, 130):
-        p.line([(-600, y), (1700, y)], 5, (150, 201, 187))
-    p.box(-600, 950, 1700, 1250, (232, 119, 92), 0)
-    p.box(-600, 925, 1700, 975, (250, 236, 214), 10)
-    for x in range(-460, 1600, 260):
-        p.box(x, 1010, x + 220, 1215, (240, 138, 108), 18, 7)
-        p.oval(x + 110, 1055, 18, 18, (250, 220, 120), 6)
-    p.box(-600, 1250, 1700, 2500, (226, 201, 160), 0, 0)
-    p.line([(-600, 1250), (1700, 1250)], 14)
-
-
-PLACES = {"living_room": living_room, "park": park, "kitchen": kitchen}
-
-
 # ---------------- people ----------------
 
 def face(p, x, y, mood, mouth, look):
     wide = mood == "shocked"
     for side in (-1, 1):
         ex = x + side * 48
+        if mood == "shut":
+            p.line([(ex - 26, y - 14), (ex + 26, y - 14)], 11)
+            continue
         if mood == "laugh":
             p.line([(ex - 26, y - 8), (ex, y - 30), (ex + 26, y - 8)], 11)
             continue
@@ -137,6 +91,8 @@ def face(p, x, y, mood, mouth, look):
             p.line([(ex - 30, y - 32), (ex + 30, y - 32)], 10)
         brow = y - 72 - (30 if wide else 0)
         tilt = -side * 14 if mood == "sad" else (6 * side if mood == "shrug" else 0)
+        if mood == "angry":
+            tilt = side * -18
         p.line([(ex - 28, brow - tilt), (ex + 28, brow + tilt)], 12)
     my = y + 72
     if mouth > 0.15:
@@ -145,7 +101,7 @@ def face(p, x, y, mood, mouth, look):
         p.oval(x, my + 14, 26, 34, (111, 30, 46), 8)
     elif mood == "laugh":
         p.poly([(x - 52, my - 8), (x + 52, my - 8), (x + 28, my + 36), (x - 28, my + 36)], (111, 30, 46), 8)
-    elif mood == "sad":
+    elif mood in ("sad", "angry"):
         p.line([(x - 34, my + 18), (x, my), (x + 34, my + 18)], 10)
     else:
         p.line([(x - 36, my), (x - 12, my + 16), (x + 16, my + 16), (x + 40, my - 4)], 10)
@@ -171,13 +127,16 @@ def arms(action, sx, sy, side, inward, t):
     return rest
 
 
-def person(p, who, action, mouth, look, t):
+def person(p, who, action, mouth, look, t, prop=None):
     man = who == "man"
     x = MAN_X if man else WOMAN_X
     inward = 1 if man else -1
     bob = 5 * math.sin(t * 2.4 + (0 if man else 1.7))
     if action == "laugh":
         bob = 12 * abs(math.sin(t * 11))
+    custom = ACTIONS.get(action)
+    if custom and hasattr(custom, "bob"):
+        bob = custom.bob(t)
     hip, neck = FLOOR - 190, FLOOR - 440 + bob
     skin = (150, 98, 68) if man else (190, 134, 95)
     shirt = (38, 160, 152) if man else (126, 87, 194)
@@ -192,8 +151,17 @@ def person(p, who, action, mouth, look, t):
     else:
         p.poly([(x - 66, neck), (x + 66, neck), (x + 122, hip + 60), (x - 122, hip + 60)], shirt)
     for side in (-1, 1):
-        arm = arms(action, x + side * (82 if man else 62), neck + 55, side, inward, t)
+        sx, sy = x + side * (82 if man else 62), neck + 55
+        holding = prop and side == -inward                   # the hand away from the plant
+        if holding:
+            arm = [(sx, sy), (sx + side * 92, sy + 62), (sx + side * 74, sy - 45)]
+        elif custom:
+            arm = custom.arms(sx, sy, side, inward, t)
+        else:
+            arm = arms(action, sx, sy, side, inward, t)
         p.limb(arm, 38, shirt)
+        if holding:
+            PROPS[prop].draw(p, *arm[-1])
         p.oval(*arm[-1], 30, 30, skin)
     hy = neck - 130
     if not man:                                              # two hair puffs
@@ -208,12 +176,14 @@ def person(p, who, action, mouth, look, t):
         p.box(x - 138, hy - 158, x + 138, hy - 92, (250, 200, 61), 30)
         for side in (-1, 1):
             p.oval(x + side * 176, hy + 62, 13, 13, (250, 200, 61), 6)
-    face(p, x + look * 10, hy + 6, action, mouth, look)
+    face(p, x + look * 10, hy + 6, custom.MOOD if custom else action, mouth, look)
+    if custom and hasattr(custom, "extra"):
+        custom.extra(p, x, hy, t)
 
 
 # ---------------- the plant ----------------
 
-def plant(p, x, base, state, mouth, t, step=None, size=1.0):
+def plant(p, x, base, state, mouth, t, step=None, size=1.0, shut=False):
     """state: still, alive (has a face), leaving (legs and suitcase). base = bottom of the pot."""
     if state == "leaving":
         swing = math.sin(step) if step is not None else 0
@@ -239,6 +209,9 @@ def plant(p, x, base, state, mouth, t, step=None, size=1.0):
         fy = base - 82 * size
         for side in (-1, 1):
             ex = x + side * 36 * size
+            if shut:
+                p.line([(ex - 20 * size, fy), (ex + 20 * size, fy)], 9)
+                continue
             p.oval(ex, fy, 23 * size, 28 * size, WHITE, 7)
             p.oval(ex + 3, fy + 3, 9 * size, 11 * size, INK, 0)
             p.line([(ex - 22 * size, fy - (44 - side * 9) * size), (ex + 22 * size, fy - (44 + side * 9) * size)], 10)
@@ -305,7 +278,7 @@ def draw(plan, index, tb):
             cy, z = 940, 1.5
         cam = (cx, cy, z * (1 + 0.012 * tb))
     p = Pen(cam)
-    PLACES[plan["setting"]](p)
+    PLACES[plan["setting"]].draw(p)
     t = beat["start"] / plan["fps"] + tb
     for who in ("man", "woman"):
         look = 1 if who == "man" else -1
@@ -314,7 +287,7 @@ def draw(plan, index, tb):
         elif action == "grow":
             person(p, who, "shocked", 0, look, t)
         elif who == speaker:
-            person(p, who, action, mouth, look, t)
+            person(p, who, action, mouth, look, t, beat.get("prop"))
         else:
             person(p, who, "listen", 0, look, t)
     stool(p)
@@ -323,8 +296,13 @@ def draw(plan, index, tb):
         plant(p, x, base, "leaving", mouth, t, step)
     else:
         hop = 90 * abs(math.sin(tb * 6)) if action == "jump" else 0
-        plant(p, PLANT_X, 1180 - hop, "alive" if woke else "still",
-              mouth if speaker == "plant" else 0, t, size=size)
+        custom = PLANT.get(action) if speaker == "plant" else None
+        dx, dy = custom.motion(tb) if hasattr(custom, "motion") else (0, 0)
+        x, base = PLANT_X + dx, 1180 - hop + dy
+        plant(p, x, base, "alive" if woke else "still", mouth if speaker == "plant" else 0, t,
+              size=size, shut=getattr(custom, "EYES_SHUT", False))
+        if hasattr(custom, "extra"):
+            custom.extra(p, x, base, tb, size)
     return p.frame()
 
 

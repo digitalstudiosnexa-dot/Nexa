@@ -15,6 +15,7 @@ import wave
 
 import numpy as np
 
+from cartoon_assets import ACTIONS, PLACES, PROPS
 from cartoon_story import PEOPLE_ACTIONS, PLANT_ACTIONS, SETTINGS, check
 
 FPS = 24
@@ -33,10 +34,12 @@ VOICES = {   # Gemini voice, how to say it
 CONTRACT = """
 ## Fixed rules of the animation
 Only these things can be drawn. Do not mention anything else happening on screen.
-- setting, one of: {settings}
+- setting, one of:
+{settings}
 - speakers: man, woman, plant
 - actions for the man and woman: {people}
 - actions for the plant: {plant}
+- A man or woman line may add "prop", one thing they hold up: {props}
 - 3 to 6 lines. A person speaks first. The plant says the last line.
 - Every line and the title are in Ethiopic script, with no Latin letters.
 Earlier skits, do something different: {history}
@@ -58,7 +61,9 @@ def build_prompt(problem=""):
     if not skill:
         sys.exit(f"{SKILL} is missing or empty.")
     return skill + "\n" + CONTRACT.format(
-        settings=", ".join(SETTINGS), people=", ".join(PEOPLE_ACTIONS),
+        settings="\n".join(f"  {name}: {PLACES[name].DESCRIPTION}" for name in SETTINGS),
+        people=", ".join(f"{a} ({ACTIONS[a].DESCRIPTION})" if a in ACTIONS else a for a in PEOPLE_ACTIONS),
+        props="; ".join(f"{name} ({asset.DESCRIPTION})" for name, asset in PROPS.items()) or "(none)",
         plant="; ".join(f"{k} ({v})" for k, v in PLANT_ACTIONS.items()),
         history="; ".join(read(HISTORY).split("\n")[-40:]) or "(none yet)",
         problem=f"Your last answer was rejected: {problem}. Fix that." if problem else "")
