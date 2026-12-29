@@ -90,7 +90,7 @@ def face(p, x, y, mood, mouth, look):
         if mood == "proud":                                  # relaxed lids
             p.line([(ex - 30, y - 32), (ex + 30, y - 32)], 10)
         brow = y - 72 - (30 if wide else 0)
-        tilt = -side * 14 if mood == "sad" else (6 * side if mood == "shrug" else 0)
+        tilt = side * 14 if mood == "sad" else (6 * side if mood == "shrug" else 0)
         if mood == "angry":
             tilt = side * -18
         p.line([(ex - 28, brow - tilt), (ex + 28, brow + tilt)], 12)
@@ -99,6 +99,8 @@ def face(p, x, y, mood, mouth, look):
         p.oval(x, my + 4, 34, 8 + 34 * mouth, (111, 30, 46), 8)
     elif mood == "shocked":
         p.oval(x, my + 14, 26, 34, (111, 30, 46), 8)
+    elif mood == "shut":
+        p.line([(x - 26, my + 8), (x + 26, my + 8)], 10)
     elif mood == "laugh":
         p.poly([(x - 52, my - 8), (x + 52, my - 8), (x + 28, my + 36), (x - 28, my + 36)], (111, 30, 46), 8)
     elif mood in ("sad", "angry"):
@@ -150,19 +152,20 @@ def person(p, who, action, mouth, look, t, prop=None):
         p.box(x - 60, hip - 90, x + 60, hip - 22, (30, 137, 131), 18, 7)
     else:
         p.poly([(x - 66, neck), (x + 66, neck), (x + 122, hip + 60), (x - 122, hip + 60)], shirt)
+    front = []                                               # drawn again over the head
     for side in (-1, 1):
         sx, sy = x + side * (82 if man else 62), neck + 55
         holding = prop and side == -inward                   # the hand away from the plant
         if holding:
-            arm = [(sx, sy), (sx + side * 92, sy + 62), (sx + side * 74, sy - 45)]
+            arm = [(sx, sy), (sx + side * 86, sy + 100), (sx + side * 120, sy + 12)]
         elif custom:
             arm = custom.arms(sx, sy, side, inward, t)
         else:
             arm = arms(action, sx, sy, side, inward, t)
         p.limb(arm, 38, shirt)
-        if holding:
-            PROPS[prop].draw(p, *arm[-1])
         p.oval(*arm[-1], 30, 30, skin)
+        if holding or getattr(custom, "FRONT", False):
+            front.append((arm, holding))
     hy = neck - 130
     if not man:                                              # two hair puffs
         for side in (-1, 1):
@@ -177,6 +180,11 @@ def person(p, who, action, mouth, look, t, prop=None):
         for side in (-1, 1):
             p.oval(x + side * 176, hy + 62, 13, 13, (250, 200, 61), 6)
     face(p, x + look * 10, hy + 6, custom.MOOD if custom else action, mouth, look)
+    for arm, holding in front:
+        p.limb(arm, 38, shirt)
+        if holding:
+            PROPS[prop].draw(p, *arm[-1])
+        p.oval(*arm[-1], 30, 30, skin)
     if custom and hasattr(custom, "extra"):
         custom.extra(p, x, hy, t)
 
@@ -276,6 +284,8 @@ def draw(plan, index, tb):
         cx, cy, z = CLOSE[speaker]
         if speaker == "plant" and size > 1:
             cy, z = 940, 1.5
+        if beat.get("prop"):
+            cx += -80 if speaker == "man" else 80            # keep the prop in frame
         cam = (cx, cy, z * (1 + 0.012 * tb))
     p = Pen(cam)
     PLACES[plan["setting"]].draw(p)
