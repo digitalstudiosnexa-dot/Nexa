@@ -332,28 +332,33 @@ def draw(plan, index, tb):
     if drive and sky_high:
         with p.scaled(size_up, drive_x, drive_y):
             drive.draw(p, drive_x, drive_y, t)
-    for who in ("man", "woman"):
-        look = 1 if who == "man" else -1
-        if leaving:
-            person(p, who, "shocked" if tb > 0.3 else "talk", 0, look, t)
-        elif action == "grow":
-            person(p, who, "shocked", 0, look, t)
-        elif who == speaker:
-            person(p, who, action, mouth, look, t, beat.get("prop"))
-        else:
-            person(p, who, "listen", 0, look, t)
-    stool(p)
-    if leaving:
+    def people():
+        for who in ("man", "woman"):
+            look = 1 if who == "man" else -1
+            if leaving:
+                person(p, who, "shocked" if tb > 0.3 else "talk", 0, look, t)
+            elif action == "grow":
+                person(p, who, "shocked", 0, look, t)
+            elif who == speaker:
+                person(p, who, action, mouth, look, t, beat.get("prop"))
+            else:
+                person(p, who, "listen", 0, look, t)
+
+    if leaving:                                              # walks out in front of them
+        people()
+        stool(p)
         x, base, step = walk_out(tb)
         plant(p, x, base, "leaving", mouth, t, step)
-    else:
+    else:                                                    # behind them, so no arm disappears
+        stool(p)
         hop = 90 * abs(math.sin(tb * 6)) if action == "jump" else 0
         custom = PLANT.get(action) if speaker == "plant" else None
         dx, dy = custom.motion(tb) if hasattr(custom, "motion") else (0, 0)
         x, base = PLANT_X + dx, 1180 - hop + dy
         plant(p, x, base, "alive" if woke else "still", mouth if speaker == "plant" else 0, t,
               size=size, shut=getattr(custom, "EYES_SHUT", False))
-        if hasattr(custom, "extra"):
+        people()
+        if hasattr(custom, "extra"):                         # crown, hearts and so on stay on top
             custom.extra(p, x, base, tb, size)
     if guest:
         first = next(i for i, b in enumerate(plan["beats"]) if b["speaker"] == guest)
