@@ -3,6 +3,9 @@ from ..wheels import wheel
 
 DESCRIPTION = "a big cargo truck"
 
+SIZE = 2.3            # next to a grown-up
+LENGTH = 780
+
 
 def draw(p, x, ground, t):
     p.box(x - 390, ground - 460, x + 90, ground - 110, (122, 170, 110), 20)
