@@ -15,6 +15,7 @@ W, H, SS = 1080, 1920, 2
 INK = (24, 20, 28)
 WHITE = (255, 255, 255)
 FLOOR = 1390            # where feet stand
+ROAD = 1760             # where passing vehicles drive, in front of everyone
 MAN_X, WOMAN_X, PLANT_X = 245, 835, 540
 
 
@@ -286,7 +287,7 @@ def draw(plan, index, tb):
         cam = wide if guest else (540, 1070, 1.12)
         if tb > beat["frames"] / plan["fps"] - 1.5:          # their faces say it all
             cam = wide
-    elif vehicle:                                            # wide, to watch it pass
+    elif vehicle or beat.get("effect"):                      # wide, to see all of it
         cam = wide
     elif action == "grow":
         cam = wide if guest else (540, 940, 1.25)
@@ -302,10 +303,10 @@ def draw(plan, index, tb):
     p = Pen(cam)
     PLACES[plan["setting"]].draw(p)
     t = beat["start"] / plan["fps"] + tb
-    if vehicle:
-        u = min(1.0, tb / min(3.2, beat["frames"] / plan["fps"]))
-        drive = VEHICLES[vehicle]
-        drive.draw(p, -520 + 2200 * u, 420 if getattr(drive, "SKY", False) else 1245, t)
+    drive = VEHICLES.get(vehicle)
+    drive_x = -520 + 2200 * min(1.0, tb / min(3.2, beat["frames"] / plan["fps"]))
+    if drive and getattr(drive, "SKY", False):
+        drive.draw(p, drive_x, 420, t)
     for who in ("man", "woman"):
         look = 1 if who == "man" else -1
         if leaving:
@@ -338,6 +339,8 @@ def draw(plan, index, tb):
         hop = 70 * abs(math.sin(tb * 7)) if talking and action == "jump" else 0
         p.oval(x, FLOOR + 14, 140, 26, (92, 70, 66), 0)
         CHARACTERS[guest].draw(p, x, FLOOR - hop, mouth if talking else 0, mood, t)
+    if drive and not getattr(drive, "SKY", False):           # passes in front, fully visible
+        drive.draw(p, drive_x, ROAD, t)
     if beat.get("effect"):
         EFFECTS[beat["effect"]].draw(p, tb)
     return p.frame()

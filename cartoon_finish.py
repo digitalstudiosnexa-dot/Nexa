@@ -4,6 +4,7 @@ import os
 import re
 import sys
 
+from cartoon_assets import VEHICLES
 from finish import run, stamp, telegram
 
 FONT_NAME = "Noto Sans Ethiopic"
@@ -49,11 +50,13 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         text = re.sub(r"[{}\\]", "", beat["line"])
         groups = [text.split()] if whole else chunks(text)
         total = sum(len(" ".join(g)) for g in groups) or 1
+        vehicle = VEHICLES.get(beat.get("vehicle"))
+        y = 440 if vehicle and not getattr(vehicle, "SKY", False) else 1570   # clear of the road
         at = first
         for i, group in enumerate(groups):
             end = at + (last - first) * len(" ".join(group)) / total
             hold = end + (0.35 if i == len(groups) - 1 else 0)
-            text = r"{\pos(540,1570)\c" + COLOURS.get(beat["speaker"], "&H00FFD278") + "&}" + two_lines(group)
+            text = r"{\pos(540," + str(y) + r")\c" + COLOURS.get(beat["speaker"], "&H00FFD278") + "&}" + two_lines(group)
             events.append(f"Dialogue: 0,{stamp(at)},{stamp(hold)},C,,0,0,0,,{text}")
             at = end
     with open(path, "w", encoding="utf-8") as f:
