@@ -4,6 +4,9 @@ from ..common import DARK_WOOD, WOOD
 
 DESCRIPTION = "a donkey pulling a cart"
 
+SIZE = 1.5            # next to a grown-up
+LENGTH = 800
+
 
 def draw(p, x, ground, t):
     grey, step = (140, 128, 124), 18 if int(t * 7) % 2 else -18
