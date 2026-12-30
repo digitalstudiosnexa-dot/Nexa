@@ -3,6 +3,7 @@
 python cartoon_render.py --shard 0 --shards 4 --out out [--stills]
 """
 import argparse
+import contextlib
 import json
 import math
 import os
@@ -15,7 +16,7 @@ W, H, SS = 1080, 1920, 2
 INK = (24, 20, 28)
 WHITE = (255, 255, 255)
 FLOOR = 1390            # where feet stand
-ROAD = 1760             # where passing vehicles drive, in front of everyone
+ROAD = 2080             # where passing vehicles drive, in front of everyone
 MAN_X, WOMAN_X, PLANT_X = 245, 835, 540
 
 
@@ -29,13 +30,27 @@ class Pen:
 
     def __init__(self, cam):
         self.cx, self.cy, self.z = cam
+        self.ink = 1.0                                       # outline thickness, lower for scaled shapes
         self.im = Image.new("RGB", (W * SS, H * SS), WHITE)
         self.d = ImageDraw.Draw(self.im)
 
     def pt(self, p):
         return (((p[0] - self.cx) * self.z + W / 2) * SS, ((p[1] - self.cy) * self.z + H / 2) * SS)
 
-    def line(self, pts, width, color=INK):
+    @contextlib.contextmanager
+    def scaled(self, k, x, y):
+        """Draw k times bigger, growing from the point (x, y)."""
+        saved = self.cx, self.cy, self.z, self.ink
+        self.cx, self.cy = x + (self.cx - x) / k, y + (self.cy - y) / k
+        self.z, self.ink = self.z * k, k ** -0.6
+        try:
+            yield
+        finally:
+            self.cx, self.cy, self.z, self.ink = saved
+
+    def line(self, pts, width, color=INK, fixed=False):
+        if color == INK and not fixed:
+            width *= self.ink
         q = [self.pt(p) for p in pts]
         w = max(1, int(width * self.z * SS))
         self.d.line(q, fill=color, width=w, joint="curve")
@@ -67,7 +82,7 @@ class Pen:
         self.poly(pts, fill, edge)
 
     def limb(self, pts, width, color):
-        self.line(pts, width + 17)
+        self.line(pts, width + 17 * self.ink, fixed=True)
         self.line(pts, width, color)
 
     def frame(self):
@@ -249,6 +264,7 @@ def stool(p):
 
 WIDE = (540, 1010, 1.0)
 GUEST_X = 1150
+ROAD_CAM = (1080, 0.68)                                      # pulled back so big vehicles fit
 GUEST_WIDE = (690, 1040, 0.76)                               # room for a fourth character
 GUEST_CLOSE = (GUEST_X - 40, 1010, 1.75)
 CLOSE = {"man": (MAN_X + 70, 930, 1.62), "woman": (WOMAN_X - 70, 930, 1.62), "plant": (540, 1020, 2.05)}
@@ -287,7 +303,9 @@ def draw(plan, index, tb):
         cam = wide if guest else (540, 1070, 1.12)
         if tb > beat["frames"] / plan["fps"] - 1.5:          # their faces say it all
             cam = wide
-    elif vehicle or beat.get("effect"):                      # wide, to see all of it
+    elif vehicle:
+        cam = (wide[0], *ROAD_CAM)
+    elif beat.get("effect"):                                 # wide, to see all of it
         cam = wide
     elif action == "grow":
         cam = wide if guest else (540, 940, 1.25)
@@ -304,9 +322,16 @@ def draw(plan, index, tb):
     PLACES[plan["setting"]].draw(p)
     t = beat["start"] / plan["fps"] + tb
     drive = VEHICLES.get(vehicle)
-    drive_x = -520 + 2200 * min(1.0, tb / min(3.2, beat["frames"] / plan["fps"]))
-    if drive and getattr(drive, "SKY", False):
-        drive.draw(p, drive_x, 420, t)
+    sky_high = getattr(drive, "SKY", False)
+    if drive:                                                # from off screen left to off screen right
+        size_up, half = getattr(drive, "SIZE", 1.0), getattr(drive, "LENGTH", 800) / 2
+        left, right = cam[0] - W / 2 / cam[2], cam[0] + W / 2 / cam[2]
+        u = min(1.0, tb / min(3.2, beat["frames"] / plan["fps"]))
+        drive_x = left - half * size_up + (right - left + 2 * half * size_up) * u
+        drive_y = 420 if sky_high else ROAD
+    if drive and sky_high:
+        with p.scaled(size_up, drive_x, drive_y):
+            drive.draw(p, drive_x, drive_y, t)
     for who in ("man", "woman"):
         look = 1 if who == "man" else -1
         if leaving:
@@ -339,8 +364,9 @@ def draw(plan, index, tb):
         hop = 70 * abs(math.sin(tb * 7)) if talking and action == "jump" else 0
         p.oval(x, FLOOR + 14, 140, 26, (92, 70, 66), 0)
         CHARACTERS[guest].draw(p, x, FLOOR - hop, mouth if talking else 0, mood, t)
-    if drive and not getattr(drive, "SKY", False):           # passes in front, fully visible
-        drive.draw(p, drive_x, ROAD, t)
+    if drive and not sky_high:                               # passes in front, fully visible
+        with p.scaled(size_up, drive_x, drive_y):
+            drive.draw(p, drive_x, drive_y, t)
     if beat.get("effect"):
         EFFECTS[beat["effect"]].draw(p, tb)
     return p.frame()
