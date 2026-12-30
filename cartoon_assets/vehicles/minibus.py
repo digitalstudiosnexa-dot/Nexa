@@ -1,5 +1,5 @@
 from ..common import BLUE, INK, METAL, PAPER, RED, WHITE, YELLOW
-from ..wheels import wheel
+from ..wheels import rider, wheel
 
 DESCRIPTION = "a full blue and white minibus"
 
@@ -13,6 +13,6 @@ def draw(p, x, ground, t):
     for i in range(5):
         wx = x - 340 + i * 138
         p.box(wx, ground - 430, wx + 112, ground - 285, (176, 222, 248), 20, 7)
-        p.oval(wx + 56, ground - 335, 30, 34, (150, 100, 70), 6)
+        rider(p, wx + 52, ground - 340, 36, ((150, 100, 70), (190, 134, 95))[i % 2])
     for dx in (-240, 240):
         wheel(p, x + dx, ground, 70, t)
