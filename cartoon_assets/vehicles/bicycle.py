@@ -1,3 +1,5 @@
+import math
+
 from ..common import BLUE, INK, METAL, PAPER, RED, WHITE, YELLOW
 from ..wheels import wheel
 
@@ -10,6 +12,10 @@ LENGTH = 450
 def draw(p, x, ground, t):
     for dx in (-140, 140):
         p.oval(x + dx, ground - 80, 80, 80, None, 14)
+        for i in range(3):                                      # turning spokes
+            a = t * 14 + i * math.pi / 3
+            p.line([(x + dx - 74 * math.cos(a), ground - 80 - 74 * math.sin(a)),
+                    (x + dx + 74 * math.cos(a), ground - 80 + 74 * math.sin(a))], 5)
     p.line([(x - 140, ground - 80), (x - 40, ground - 190), (x + 70, ground - 190), (x + 10, ground - 80),
             (x - 140, ground - 80)], 16, RED)
     p.line([(x + 140, ground - 80), (x + 60, ground - 240), (x + 105, ground - 250)], 14)
