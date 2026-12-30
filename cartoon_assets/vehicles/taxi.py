@@ -1,0 +1,15 @@
+from ..common import BLUE, INK, METAL, PAPER, RED, WHITE, YELLOW
+from ..wheels import wheel
+
+DESCRIPTION = "a blue and white taxi"
+
+
+def draw(p, x, ground, t):
+    p.poly([(x - 170, ground - 210), (x - 100, ground - 360), (x + 110, ground - 360), (x + 200, ground - 210)], WHITE)
+    p.box(x - 280, ground - 230, x + 280, ground - 70, BLUE, 62)
+    for a, b in ((-125, -5), (25, 135)):
+        p.box(x + a, ground - 332, x + b, ground - 232, (176, 222, 248), 20, 7)
+    p.box(x - 45, ground - 405, x + 55, ground - 362, YELLOW, 14)
+    p.line([(x - 270, ground - 150), (x + 270, ground - 150)], 18, WHITE)
+    for dx in (-170, 175):
+        wheel(p, x + dx, ground, 66, t)
