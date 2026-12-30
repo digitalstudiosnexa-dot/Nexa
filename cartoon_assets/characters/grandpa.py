@@ -7,10 +7,11 @@ VOICE = ("Rasalgethi", "like a slow old grandfather")
 
 def draw(p, x, floor, mouth_open, mood, t):
     def hair(p, x, hy, k):
-        for side in (-1, 1):
-            p.oval(x + side * 118, hy - 98, 40, 44, (226, 226, 230))
-        p.poly([(x - 92, hy + 92), (x - 12, hy + 74), (x + 72, hy + 92), (x + 46, hy + 172), (x - 66, hy + 172)],
-               (226, 226, 230))
+        for side in (-1, 1):                                  # white tufts above the ears
+            p.oval(x + side * 128, hy - 62, 30, 52, (226, 226, 230))
+        p.poly([(x - 100, hy + 88), (x - 52, hy + 118), (x + 30, hy + 118), (x + 80, hy + 88),
+                (x + 52, hy + 188), (x - 72, hy + 188)], (226, 226, 230))     # beard under the mouth
 
     human(p, x, floor, mouth_open, mood, t, (150, 100, 70), (128, 104, 82), (84, 84, 96), 0.95, False, hair)
-    p.line([(x - 150, floor - 250), (x - 158, floor)], 18, (121, 76, 52))
+    p.line([(x - 112, floor - 176), (x - 138, floor)], 18, (121, 76, 52))     # cane in his hand
+    p.oval(x - 111, floor - 168, 28, 28, (150, 100, 70))
