@@ -1,0 +1,17 @@
+from ..common import BLUE, INK, METAL, PAPER, RED, WHITE, YELLOW
+from ..wheels import wheel
+
+DESCRIPTION = "a bicycle with a rider"
+
+
+def draw(p, x, ground, t):
+    for dx in (-140, 140):
+        p.oval(x + dx, ground - 80, 80, 80, None, 14)
+    p.line([(x - 140, ground - 80), (x - 40, ground - 190), (x + 70, ground - 190), (x + 10, ground - 80),
+            (x - 140, ground - 80)], 16, RED)
+    p.line([(x + 140, ground - 80), (x + 60, ground - 240), (x + 105, ground - 250)], 14)
+    p.limb([(x - 40, ground - 200), (x + 10, ground - 340)], 62, YELLOW)
+    p.limb([(x - 40, ground - 200), (x + 35, ground - 170), (x + 10, ground - 80)], 28, (52, 66, 112))
+    p.limb([(x + 10, ground - 320), (x + 90, ground - 245)], 24, YELLOW)
+    p.oval(x + 30, ground - 410, 60, 60, (168, 116, 82))
+    p.oval(x + 56, ground - 420, 8, 10, INK, 0)
