@@ -3,6 +3,9 @@ from ..wheels import wheel
 
 DESCRIPTION = "a three-wheeled bajaj taxi"
 
+SIZE = 1.65            # next to a grown-up
+LENGTH = 420
+
 
 def draw(p, x, ground, t):
     p.poly([(x - 190, ground - 80), (x - 180, ground - 340), (x - 80, ground - 400), (x + 80, ground - 390),
