@@ -91,7 +91,7 @@ class Pen:
 
 # ---------------- people ----------------
 
-def face(p, x, y, mood, mouth, look):
+def face(p, x, y, mood, mouth, look, skin):
     wide = mood == "shocked"
     for side in (-1, 1):
         ex = x + side * 48
@@ -105,8 +105,11 @@ def face(p, x, y, mood, mouth, look):
         p.oval(ex, y - 15, 31 if wide else 29, ry, WHITE, 7)
         p.oval(ex + look * 12, y - 12, 10 if wide else 13, 10 if wide else 15, INK, 0)
         if mood == "proud":                                  # relaxed lids
-            p.line([(ex - 30, y - 32), (ex + 30, y - 32)], 10)
-        brow = y - 72 - (30 if wide else 0)
+            lid = [(ex + 33 * math.cos(math.radians(d)), y - 15 + 40 * math.sin(math.radians(d)))
+                   for d in range(205, 336, 10)]
+            p.poly(lid, skin, 0)
+            p.line([lid[0], lid[-1]], 10)
+        brow = y - 72 - (12 if wide else 0)
         tilt = side * 14 if mood == "sad" else (6 * side if mood == "shrug" else 0)
         if mood == "angry":
             tilt = side * -18
@@ -196,7 +199,7 @@ def person(p, who, action, mouth, look, t, prop=None):
         p.box(x - 138, hy - 158, x + 138, hy - 92, (250, 200, 61), 30)
         for side in (-1, 1):
             p.oval(x + side * 176, hy + 62, 13, 13, (250, 200, 61), 6)
-    face(p, x + look * 10, hy + 6, custom.MOOD if custom else action, mouth, look)
+    face(p, x + look * 10, hy + 6, custom.MOOD if custom else action, mouth, look, skin)
     for arm, holding in front:
         p.limb(arm, 38, shirt)
         if holding:
