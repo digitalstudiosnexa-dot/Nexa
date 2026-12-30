@@ -4,6 +4,9 @@ from ..wheels import wheel
 DESCRIPTION = "an airplane flying over"
 SKY = True
 
+SIZE = 1.4            # next to a grown-up
+LENGTH = 600
+
 
 def draw(p, x, ground, t):
     y = ground + 10 * __import__("math").sin(t * 2)
