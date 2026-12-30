@@ -14,5 +14,5 @@ def bob(t):
 def extra(p, x, y, t):
     for i in range(3):
         rise = (t * 0.6 + i / 3) % 1
-        zx, zy, k = x + 130 + rise * 80, y - 130 - rise * 170, 16 + rise * 18
+        zx, zy, k = x + 90 + rise * 90, y - 250 - rise * 150, 16 + rise * 18
         p.line([(zx - k, zy - k), (zx + k, zy - k), (zx - k, zy + k), (zx + k, zy + k)], 9)
