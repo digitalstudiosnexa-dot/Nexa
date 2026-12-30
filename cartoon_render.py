@@ -177,7 +177,7 @@ def person(p, who, action, mouth, look, t, prop=None):
         sx, sy = x + side * (82 if man else 62), neck + 55
         holding = prop and side == -inward                   # the hand away from the plant
         if holding:
-            arm = [(sx, sy), (sx + side * 86, sy + 100), (sx + side * 120, sy + 12)]
+            arm = [(sx, sy), (sx + side * 80, sy + 128), (sx + side * 105, sy + 70)]
         elif custom:
             arm = custom.arms(sx, sy, side, inward, t)
         else:
