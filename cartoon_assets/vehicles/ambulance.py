@@ -3,6 +3,9 @@ from ..wheels import wheel
 
 DESCRIPTION = "an ambulance with a flashing light"
 
+SIZE = 1.85            # next to a grown-up
+LENGTH = 640
+
 
 def draw(p, x, ground, t):
     p.box(x - 320, ground - 420, x + 130, ground - 80, WHITE, 30)
