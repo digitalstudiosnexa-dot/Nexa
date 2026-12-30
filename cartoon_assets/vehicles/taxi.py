@@ -1,5 +1,5 @@
 from ..common import BLUE, INK, METAL, PAPER, RED, WHITE, YELLOW
-from ..wheels import wheel
+from ..wheels import rider, wheel
 
 DESCRIPTION = "a blue and white taxi"
 
@@ -12,6 +12,8 @@ def draw(p, x, ground, t):
     p.box(x - 335, ground - 230, x + 335, ground - 70, BLUE, 66)
     for a, b in ((-125, -5), (25, 135)):
         p.box(x + a, ground - 332, x + b, ground - 232, (176, 222, 248), 20, 7)
+    rider(p, x + 78, ground - 275, 38)
+    rider(p, x - 68, ground - 275, 36, (190, 134, 95))
     p.box(x - 45, ground - 405, x + 55, ground - 362, YELLOW, 14)
     p.line([(x - 325, ground - 150), (x + 325, ground - 150)], 18, WHITE)
     for dx in (-205, 210):
