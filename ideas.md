@@ -98,3 +98,59 @@ Why: Tapping into casual lifestyle trends, this backyard chain delivers quick, p
 
 Nothing to upload: it uses models you already have.
 
+## The Big Air Escape
+
+IDEA for Fri 1 Jan: The Big Air Escape
+Niche: Travel and Leisure
+Why: Current interest in global sports tournaments like the Australian Open sparks curiosity about travel, hotels, and grand arenas.
+
+1. You find a giant suitcase in your yard with a house and a fence.
+2. The item grows giant while he stares up.
+3. You walk up to the item and stops in surprise.
+4. You crouch and look closely at the item.
+5. You pick the item up and walk away with it.
+6. You push the item across the ground.
+7. Many copies of the item pop up all around him.
+8. You shrug at the camera next to the item.
+9. You climb on top of the item and waves.
+10. The item floats into the sky while he jumps for it.
+11. You jump for joy next to the item.
+12. The item shrinks until it is tiny.
+13. You pick the item up and throw it far away.
+14. The item flies back and knocks him over.
+15. You run away and leave the item behind.
+
+UPLOAD BY Fri 1 Jan, 10:00 AM Addis (video starts about 10:17).
+GitHub > assets/ > Add file. GLB under 25 MB, CC Attribution:
+• giant suitcase, save as giant_suitcase.glb
+  https://sketchfab.com/search?type=models&features=downloadable&licenses=322a749bcfa841b29dff1e8a1bb74b0b&q=travel%20luggage
+  Not uploaded in time: your car is used.
+
+## The Market Stand Up
+
+IDEA for Sat 2 Jan: The Market Stand Up
+Niche: Food and Shopping
+Why: Trending search interest in local markets and fresh produce drives attention to food and shopping themes.
+
+1. You find a giant apple on the town road.
+2. The item drops on him and knocks him flat.
+3. You walk up to the item and stops in surprise.
+4. You crouch and look closely at the item.
+5. You push hard, it will not move, he falls down.
+6. The item spins wildly by itself and he backs away.
+7. Lots of copies of the item fall from the sky.
+8. You sit down on the item.
+9. The item slides away by itself and he runs after it.
+10. You run away while the item races after him.
+11. You push the item across the ground.
+12. The item grows giant while he stares up.
+13. You ride on the item as it speeds along.
+14. You jump for joy next to the item.
+15. You run away and leave the item behind.
+
+UPLOAD BY Sat 2 Jan, 10:00 AM Addis (video starts about 10:17).
+GitHub > assets/ > Add file. GLB under 25 MB, CC Attribution:
+• giant apple, save as giant_apple.glb
+  https://sketchfab.com/search?type=models&features=downloadable&licenses=322a749bcfa841b29dff1e8a1bb74b0b&q=red%20fruit
+  Not uploaded in time: your balloon is used.
+
