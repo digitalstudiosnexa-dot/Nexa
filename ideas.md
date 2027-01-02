@@ -154,3 +154,57 @@ GitHub > assets/ > Add file. GLB under 25 MB, CC Attribution:
   https://sketchfab.com/search?type=models&features=downloadable&licenses=322a749bcfa841b29dff1e8a1bb74b0b&q=red%20fruit
   Not uploaded in time: your balloon is used.
 
+## The Floating Meadow
+
+IDEA for Sun 3 Jan: The Floating Meadow
+Niche: Home and Yard
+Why: Saw homeowners dreaming about escaping everyday chores using quirky outdoor objects.
+
+1. You find an oversized helium balloon in your yard with a house and a fence.
+2. You walk up to the item and stops in surprise.
+3. The item floats into the sky while you jump for it.
+4. You climb on top of the item and waves.
+5. You ride on the item as it speeds along.
+6. The item grows giant while you stare up.
+7. Many copies of the item pop up all around him.
+8. You push the item across the ground.
+9. You push hard, it will not move, you fall down.
+10. The item spins wildly by itself and you back away.
+11. You crouch and look closely at the item.
+12. You pick the item up and walk away with it.
+13. You jump for joy next to the item.
+14. You run away and leave the item behind.
+
+UPLOAD BY Sun 3 Jan, 10:00 AM Addis (video starts about 10:17).
+GitHub > assets/ > Add file. GLB under 25 MB, CC Attribution:
+• Giant Balloon, save as giant_balloon.glb
+  https://sketchfab.com/search?type=models&features=downloadable&licenses=322a749bcfa841b29dff1e8a1bb74b0b&q=party%20balloon
+  Not uploaded in time: your balloon is used.
+
+## The Roadside Climb
+
+IDEA for Mon 4 Jan: The Roadside Climb
+Niche: DIY and Repairs
+Why: Saw viewers engaging with home improvement and everyday property maintenance themes.
+
+1. You find a heavy metal ladder on the town road.
+2. You walk up to the item and stops in surprise.
+3. You crouch and look closely at the item.
+4. You push hard, it will not move, you fall down.
+5. The item drops on you and knocks you flat.
+6. Lots of copies of the item fall from the sky.
+7. You pick the item up and walk away with it.
+8. The item slides away by itself and you run after it.
+9. The item falls from the sky and lands next to him.
+10. You sit down on the item.
+11. You climb on top of the item and waves.
+12. The item floats into the sky while you jump for it.
+13. You shrug at the camera next to the item.
+14. You run away and leave the item behind.
+
+UPLOAD BY Mon 4 Jan, 10:00 AM Addis (video starts about 10:17).
+GitHub > assets/ > Add file. GLB under 25 MB, CC Attribution:
+• Metal Ladder, save as metal_ladder.glb
+  https://sketchfab.com/search?type=models&features=downloadable&licenses=322a749bcfa841b29dff1e8a1bb74b0b&q=folding%20ladder
+  Not uploaded in time: your ladder is used.
+
